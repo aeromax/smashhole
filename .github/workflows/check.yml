@@ -12,4 +12,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint && pnpm test && pnpm build
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:browser
+      - run: pnpm test:browser tests/voice.spec.ts
+      - run: pnpm test:browser tests/arena.spec.ts tests/multiplayer.spec.ts tests/car-prep.spec.ts
+      - name: Show LiveKit logs
+        if: failure()
+        run: docker compose -f infra/compose.dev.yml logs --tail 100 livekit
+      - name: Save browser failure details
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-failure-details
+          path: test-results/
+          if-no-files-found: ignore

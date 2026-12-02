@@ -1,14 +1,14 @@
 import * as T from "three";
 import R from "@dimforge/rapier3d-compat";
 import { Damage } from "@smashhole/damage";
-import { car, rules, spawnPose, type Frame, type Driver, type Strike } from "@smashhole/shared";
+import { rules, spawnPose, type Vehicle, type Frame, type Driver, type Strike } from "@smashhole/shared";
 import { sedan } from "./sedan";
 import { crashEffects } from "./crash-effects";
 import type { Drive } from "./drive";
 
 export function paint(model: ReturnType<typeof sedan>, color: string) {
   for (const mesh of model.parts.values())
-    if (mesh.name.startsWith("body_") || mesh.name.startsWith("door_") || mesh.name === "trunk")
+    if (mesh.userData.paint ?? (mesh.name.startsWith("body_") || mesh.name.startsWith("door_") || mesh.name === "trunk"))
       (mesh.material as T.MeshStandardMaterial).color.set(color);
 }
 export function disposeModel(model: ReturnType<typeof sedan>) {
@@ -24,8 +24,8 @@ export function disposeModel(model: ReturnType<typeof sedan>) {
   model.body.removeFromParent();
 }
 export class Peer {
-  readonly model = sedan();
-  readonly damage = new Damage();
+  readonly model: ReturnType<typeof sedan>;
+  readonly damage: Damage;
   readonly body: R.RigidBody;
   private fx;
   private frames: { received: number; f: Frame }[] = [];
@@ -35,17 +35,24 @@ export class Peer {
     readonly driver: Driver,
     private scene: T.Scene,
     private drive: Drive,
+    private vehicle: Vehicle,
   ) {
     const pose = spawnPose(driver.slot);
+    this.model = sedan(vehicle);
+    this.damage = new Damage(vehicle.damage);
     this.body = drive.world.createRigidBody(
       R.RigidBodyDesc.kinematicPositionBased()
         .setTranslation(...pose.p)
         .setRotation(new T.Quaternion(...pose.q)),
     );
-    drive.world.createCollider(
-      R.ColliderDesc.cuboid(0.9, 0.42, 2.1).setCollisionGroups(0x00040004),
-      this.body,
-    );
+    if (vehicle.prepared) {
+      for (const { size, center } of vehicle.colliders) {
+        drive.world.createCollider(R.ColliderDesc.cuboid(size[0] / 2, size[1] / 2, size[2] / 2)
+          .setTranslation(...center).setCollisionGroups(0x00040004), this.body);
+      }
+    } else {
+      drive.world.createCollider(R.ColliderDesc.cuboid(0.9, 0.42, 2.1).setCollisionGroups(0x00040004), this.body);
+    }
     this.body.userData = { driver: driver.id };
     this.model.body.name = driver.id;
     paint(this.model, driver.paint);
@@ -98,11 +105,14 @@ export class Peer {
     this.body.setNextKinematicRotation(m.quaternion);
     this.model.wheels.forEach((w, i) => {
       if (w.parent !== m) return;
-      w.position.y = car.anchorHeight - car.springLength;
+      w.position.y = this.vehicle.prepared ? this.vehicle.wheels[i][1] : this.vehicle.tuning.anchorHeight - this.vehicle.tuning.springLength;
       w.rotation.order = "YXZ";
       w.rotation.y = i < 2 ? a.f.steer : 0;
       w.rotation.x = a.f.spin;
     });
+  }
+  get voicePosition() {
+    return this.fx.driverPosition;
   }
   update(dt: number) {
     this.fx.update(dt);

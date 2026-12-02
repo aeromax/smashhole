@@ -1,5 +1,6 @@
+import type { GameAudio } from "./audio";
 // Four-cylinder, four-stroke engine: two ignition pulses per crank revolution.
-export function engineAudio(button: HTMLButtonElement) {
+export function engineAudio(button: HTMLButtonElement, mixer: GameAudio) {
   let context: AudioContext | undefined;
   let pulse: OscillatorNode;
   let filter: BiquadFilterNode;
@@ -8,14 +9,16 @@ export function engineAudio(button: HTMLButtonElement) {
   function unlock() {
     if (muted) return;
     if (!context) {
-      context = new AudioContext();
+      void mixer.unlock().catch(() => {});
+      context = mixer.context;
+      if (!context || !mixer.buses) return;
       pulse = context.createOscillator();
       pulse.type = "sawtooth";
       filter = context.createBiquadFilter();
       filter.type = "lowpass";
       volume = context.createGain();
       volume.gain.value = 0;
-      pulse.connect(filter).connect(volume).connect(context.destination);
+      pulse.connect(filter).connect(volume).connect(mixer.buses.engine);
       pulse.start();
     }
     if (context.state === "suspended") void context.resume().catch(() => {});
@@ -35,7 +38,7 @@ export function engineAudio(button: HTMLButtonElement) {
       const gain = context.createGain();
       gain.gain.setValueAtTime(Math.max(0.005, strength * 0.26), now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-      gain.connect(context.destination);
+      if (mixer.buses) gain.connect(mixer.buses.sfx);
       const tone = context.createOscillator();
       tone.frequency.setValueAtTime(kind === "beep" ? 780 : kind === "boom" ? 95 : 150, now);
       if (kind !== "beep") tone.frequency.exponentialRampToValueAtTime(32, now + duration);
