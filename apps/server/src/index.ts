@@ -1,14 +1,18 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { randomBytes, timingSafeEqual, createHash } from "node:crypto";
 import { type Client, defineRoom, defineServer, Room, ServerError } from "colyseus";
 import { config, hitSchema, profile, rules, unpack, pack } from "@smashhole/shared";
+import { VoiceTickets } from "./voice";
 import { Match } from "./match";
 const password = process.env.SERVER_PASSWORD || randomBytes(12).toString("base64url");
 if (!process.env.SERVER_PASSWORD) console.info("Local multiplayer password:", password);
 const digest = (value: string) => createHash("sha256").update(value).digest();
+const voice = new VoiceTickets();
 class PitRoom extends Room {
   maxClients = config.room.capacity;
   maxMessagesPerSecond = rules.network.snapshotHz * 2;
   private game = new Match();
+  private voiceSeats = new Map<string, string>();
   static async onAuth(_token: string, options: Record<string, unknown>) {
     if (
       typeof options.password !== "string" ||
@@ -22,10 +26,21 @@ class PitRoom extends Room {
   onCreate() {
     this.roomId = randomBytes(5).toString("hex").toUpperCase();
     this.onMessage("sync", (client) => {
+      const driver = this.game.cars.get(client.sessionId);
+      if (!driver?.online) return;
+      if (!this.voiceSeats.has(driver.id)) {
+        this.voiceSeats.set(
+          driver.id,
+          voice.issue({ room: this.roomId, identity: driver.id, name: driver.nickname }),
+        );
+      }
+      client.send("voice-seat", this.voiceSeats.get(driver.id));
       client.send("lobby", this.game.state());
       for (const p of this.game.cars.values()) {
         if (p.frame) client.send("snapshot", { id: p.id, bytes: pack(p.frame) });
-        p.hits.forEach((hit, i) => { client.send("impact", { id: p.id, life: p.life, index: i + 1, hit }); });
+        p.hits.forEach((hit, i) => {
+          client.send("impact", { id: p.id, life: p.life, index: i + 1, hit });
+        });
       }
     });
     this.onMessage("snapshot", (c, b) => {
@@ -77,7 +92,13 @@ class PitRoom extends Room {
     this.game.join(c.sessionId, p.nickname, p.paint);
     this.publish();
   }
+  private revokeVoice(id: string) {
+    const ticket = this.voiceSeats.get(id);
+    if (ticket) voice.revoke(ticket);
+    this.voiceSeats.delete(id);
+  }
   onDrop(c: Client) {
+    this.revokeVoice(c.sessionId);
     const p = this.game.cars.get(c.sessionId);
     if (p) p.online = false;
     this.publish();
@@ -89,9 +110,28 @@ class PitRoom extends Room {
     this.publish();
   }
   onLeave(c: Client) {
+    this.revokeVoice(c.sessionId);
     this.game.leave(c.sessionId, Date.now());
     this.publish();
   }
 }
-const server = defineServer({ rooms: { [config.room.id]: defineRoom(PitRoom) } });
+const server = defineServer({
+  rooms: { [config.room.id]: defineRoom(PitRoom) },
+  express(app) {
+    app.post("/api/voice-token", async (req: IncomingMessage, res: ServerResponse) => {
+      function reply(status: number, body: object) {
+        res.writeHead(status, { "Cache-Control": "no-store", "Content-Type": "application/json" });
+        res.end(JSON.stringify(body));
+      }
+      try {
+        const ticket = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization ?? "")?.[1];
+        const credentials = ticket ? await voice.exchange(ticket) : null;
+        if (credentials) reply(200, credentials);
+        else reply(401, { error: "Join a game room to use voice." });
+      } catch {
+        reply(503, { error: "Voice server configuration is unavailable." });
+      }
+    });
+  },
+});
 await server.listen(config.network.serverPort, "127.0.0.1");

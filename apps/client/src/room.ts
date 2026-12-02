@@ -5,6 +5,8 @@ export class Session {
   room?: Room;
   state?: Lobby;
   connected = false;
+  voiceSeat?: string;
+  onVoiceSeat?: (ticket?: string) => void;
   clockOffset = 0;
   onState?: () => void;
   onFrame?: (id: string, f: Frame) => void;
@@ -122,6 +124,10 @@ export class Session {
         form.hidden = true;
         panel.hidden = false;
         dialog.close();
+        room.onMessage("voice-seat", (ticket: string) => {
+          this.voiceSeat = ticket;
+          this.onVoiceSeat?.(ticket);
+        });
         room.onMessage("lobby", (s: Lobby) => {
           const prior = this.state?.phase;
           this.state = s;
@@ -137,6 +143,8 @@ export class Session {
         room.onMessage("impact", (m: Strike) => this.onStrike?.(m));
         room.onDrop(() => {
           this.connected = false;
+          this.voiceSeat = undefined;
+          this.onVoiceSeat?.();
           render();
         });
         room.onReconnect(() => {
@@ -147,6 +155,8 @@ export class Session {
           this.room = undefined;
           this.state = undefined;
           this.connected = false;
+          this.voiceSeat = undefined;
+          this.onVoiceSeat?.();
           this.onState?.();
           panel.hidden = true;
           form.hidden = false;

@@ -10,6 +10,8 @@ import RAPIER from "@dimforge/rapier3d-compat";
 import { car, physics } from "@smashhole/shared";
 import { Drive, anchors, rampVertices, rampIndices, wallSegment, neutral } from "./drive";
 import { controls } from "./controls";
+import { GameAudio } from "./audio";
+import { VoiceChat } from "./voice";
 import { engineAudio } from "./engine";
 import { crashEffects } from "./crash-effects";
 import { damageConfig, damageCar } from "@smashhole/shared";
@@ -124,7 +126,11 @@ export async function showArena(canvas: HTMLCanvasElement, session: Session) {
     cameraButton.textContent = orbit.enabled ? "Chase view" : "Arena view";
     cameraButton.blur();
   });
-  const audio = engineAudio(document.querySelector<HTMLButtonElement>("#sound")!);
+  const mixer = new GameAudio();
+  const audio = engineAudio(document.querySelector<HTMLButtonElement>("#sound")!, mixer);
+  const voice = new VoiceChat(session, mixer);
+  const voiceForward = new THREE.Vector3();
+  const voiceUp = new THREE.Vector3();
   const plume = enginePlume(scene);
   const exhaust = new THREE.Vector3();
   let effects = crashEffects(scene, drive, model, audio.effect);
@@ -395,6 +401,16 @@ export async function showArena(canvas: HTMLCanvasElement, session: Session) {
           "%";
       }
     }
+    camera.getWorldDirection(voiceForward);
+    voiceUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
+    voice.update(now, camera.position, voiceForward, voiceUp, (id) => {
+      const peer = peers.get(id);
+      if (!peer) return undefined;
+      return {
+        position: peer.voicePosition,
+        burning: peer.damage.engine <= damageConfig.health.engine * damageConfig.fireThreshold,
+      };
+    });
     renderer.render(scene, camera);
     canvas.dataset.rendered = "true";
   });

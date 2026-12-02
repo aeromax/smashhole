@@ -104,6 +104,9 @@ export class Peer {
       w.rotation.x = a.f.spin;
     });
   }
+  get voicePosition() {
+    return this.fx.driverPosition;
+  }
   update(dt: number) {
     this.fx.update(dt);
   }

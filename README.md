@@ -32,3 +32,11 @@ Tune part bounds and crush limits in `content/cars/pit-sedan/car.json`. Impact s
 Run `pnpm dev:web` and open **Multiplayer**. Enter a nickname, paint color, and the password printed by the room server. Set `SERVER_PASSWORD` in its environment for a persistent password. Leave the code blank to create a room, or use **Copy invite** to invite another driver. Localhost invites work in a second browser on the same computer. For friends elsewhere, serve the client over HTTPS and proxy its same-origin `/ws` HTTP and WebSocket traffic to the room server.
 
 Free Roam respawns wrecked cars after three seconds. When everyone is ready, the host can start Classic Derby. The last running car wins the round. If time expires, remaining health decides it. Eliminated drivers can watch the survivors. Open Multiplayer to see scores, retire a car, start the next round, or return to Free Roam.
+
+## Voice chat
+
+Start the game with `pnpm dev` to run LiveKit alongside the game server. Join a multiplayer room, reopen the room menu, and select **Enable voice**. The browser asks for microphone access. **Test mic** shows the input level with transmission paused. You can turn the mic off and keep listening.
+
+Open mic sends nearby speech automatically. Switch **Proximity mode** to **Hold V to talk** if you prefer push-to-talk. Hold **T** for radio across the room. Wrecked drivers can transmit by radio. The room menu has master voice volume, plus mute and volume for each driver.
+
+For a remote host, configure the game server with the HTTPS-backed `LIVEKIT_PUBLIC_URL` (a `wss://` URL) and matching `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`. Proxy `/api` to the game server as well as `/ws`. LiveKit handles the WebRTC connection separately. See [LiveKit ports and firewall](https://docs.livekit.io/transport/self-hosting/ports-firewall/) for the required media and relay ports.

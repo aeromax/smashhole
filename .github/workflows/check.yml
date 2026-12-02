@@ -13,3 +13,6 @@ jobs:
       - run: pnpm lint && pnpm test && pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:browser
+      - name: Show LiveKit logs
+        if: failure()
+        run: docker compose -f infra/compose.dev.yml logs --tail 100 livekit

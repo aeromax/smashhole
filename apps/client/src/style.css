@@ -32,3 +32,14 @@ dialog button:disabled { opacity:.45;cursor:default }
 #race-clock { position:fixed; top:68px;right:4vw; font:600 15px monospace }
 
 #opponents {list-style:none;margin:0;padding:0;position:fixed;right:4vw;top:96px;font:600 12px/1.6 monospace;color:#fff5db;text-shadow:0 1px 4px black}
+
+#voice-panel { margin: 18px 0 0; padding-top: 12px; border-top: 1px solid #717669 }
+#voice-panel h3 { margin: 0 0 6px }
+#voice-status { margin: 6px 0; min-height: 1.45em }
+#voice-panel select { color: inherit; background: #10130e; border: 1px solid #697060; padding: 6px }
+#voice-panel label:has(input[type="range"]) { display: flex; align-items: center; gap: 8px; margin: 4px 0 }
+#voice-panel meter { width: 100% }
+.voice-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 4px 8px }
+.voice-row > :first-child { min-width: 0; overflow-wrap: anywhere }
+.voice-row label { grid-column: 1 / -1 }
+#transmit { color: #e4fa56; font: 600 12px monospace; padding: 5px 8px; background: #171814ed }
