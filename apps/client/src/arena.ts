@@ -111,6 +111,7 @@ export async function showArena(canvas: HTMLCanvasElement, session: Session, veh
   pit.add(jump);
   const modeView = new ModeView(scene);
   let model = sedan(vehicle);
+  canvas.dataset.vehicle = vehicle.prepared?.id ?? "pit-sedan";
   scene.add(model.body);
   const camera = new THREE.PerspectiveCamera(physics.camera.fov, 1, 0.1, 600);
   const orbit = new OrbitControls(camera, canvas);
@@ -215,6 +216,7 @@ export async function showArena(canvas: HTMLCanvasElement, session: Session, veh
     drive.useVehicle(next);
     drive.revive(pose.p, pose.q);
     model = sedan(next);
+    canvas.dataset.vehicle = next.prepared?.id ?? "pit-sedan";
     model.body.name = session.self?.id ?? "practice";
     paint(model, color);
     model.body.position.set(...pose.p);

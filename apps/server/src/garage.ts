@@ -119,7 +119,7 @@ export async function publishCar(req: IncomingMessage & { body?: unknown }, res:
     try {
       const chunks: Buffer[] = [];
       let total = 0;
-      for await (const chunk of req) {
+      for await (const chunk of req.iterator({ destroyOnReturn: false })) {
         total += chunk.length;
         if (total > maxCarBytes) {
           // Discard excess input so the client can read the 413 response.

@@ -1,6 +1,7 @@
 import * as T from "three";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { carId, garageCar, maxCarTriangles, wheelIds, type GarageCar } from "@smashhole/shared";
 
 type Vector = [number, number, number];
@@ -71,7 +72,7 @@ export async function importCar(files: File[]) {
   let scene: T.Object3D;
   try {
     scene = /\.fbx$/i.test(model.name) ? new FBXLoader(manager).parse(bytes, "") :
-      (await new GLTFLoader(manager).parseAsync(bytes, "")).scene;
+      (await new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes, "")).scene;
   } finally {
     for (const url of urls.values()) URL.revokeObjectURL(url);
   }
@@ -111,6 +112,7 @@ export async function importCar(files: File[]) {
   const size = bounds.getSize(new T.Vector3());
   if (!Number.isFinite(size.length()) || Math.max(size.x, size.z) < 1e-6) throw new Error("The model has no usable car geometry.");
   if (size.x > size.z) rotatePieces(pieces, "y", Math.PI / 2);
+  detectUntaggedWheels(pieces);
   return { pieces, name: model.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").slice(0, 64) };
 }
 
@@ -124,6 +126,29 @@ export function rotatePieces(pieces: Piece[], axis: "x" | "y" | "z", angle: numb
     }
     delete piece.wheel;
   }
+}
+
+function detectUntaggedWheels(pieces: Piece[]) {
+  if (pieces.some((piece) => piece.kind === "wheel")) return;
+  const bounds = new T.Box3();
+  const boxes = pieces.map((piece) => ({ piece, box: vertexBounds(piece.vertices) }));
+  for (const { box } of boxes) bounds.union(box);
+  const center = bounds.getCenter(new T.Vector3());
+  const size = bounds.getSize(new T.Vector3());
+  const corners = new Map<number, { piece: Piece; diameter: number }>();
+  for (const { piece, box } of boxes) {
+    const pos = box.getCenter(new T.Vector3());
+    const extent = box.getSize(new T.Vector3());
+    if (pos.y > bounds.min.y + size.y * 0.36 || Math.abs(pos.x - center.x) < size.x * 0.29 ||
+        Math.abs(pos.z - center.z) < size.z * 0.16 || extent.x > size.x * 0.24 ||
+        extent.y < size.y * 0.12 || extent.z < size.z * 0.06 ||
+        extent.y / extent.z < 0.55 || extent.y / extent.z > 1.7) continue;
+    const corner = (pos.z > center.z ? 0 : 2) + (pos.x > center.x ? 0 : 1);
+    if (extent.y > (corners.get(corner)?.diameter ?? 0)) corners.set(corner, { piece, diameter: extent.y });
+  }
+  const diameters = Array.from(corners.values(), ({ diameter }) => diameter);
+  if (corners.size !== 4 || Math.max(...diameters) / Math.min(...diameters) > 1.45) return;
+  for (const [corner, { piece }] of corners) Object.assign(piece, { kind: "wheel", wheel: wheelIds[corner], paint: false });
 }
 
 export function guessWheels(pieces: Piece[]) {

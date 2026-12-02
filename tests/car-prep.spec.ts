@@ -19,7 +19,8 @@ const model = encodeCarGlb({ parts: [{ ...chassis, center: [0, 0, 0],
 }] });
 
 test("an admin can prepare a model, drive it, and publish it to the practice garage", async ({ page, request }) => {
-  const name = "Fixture " + Date.now();
+  test.setTimeout(60_000);
+  const name = `Fixture ${Date.now()}`;
   await page.goto("/admin/cars");
   const password = page.getByLabel("Admin password");
   await password.fill("invalid");
@@ -33,8 +34,8 @@ test("an admin can prepare a model, drive it, and publish it to the practice gar
   await expect(page.getByRole("status")).toContainText("5 pieces");
   for (const [index, corner] of wheelIds.entries()) {
     await page.getByLabel("Mesh piece").selectOption(String(index + 1));
-    await page.getByLabel("Part type").selectOption("wheel");
-    await page.getByLabel("Wheel corner").selectOption(corner);
+    await expect(page.getByLabel("Part type")).toHaveValue("wheel");
+    await expect(page.getByLabel("Wheel corner")).toHaveValue(corner);
   }
   await page.getByLabel("Car name").fill(name);
   const popup = page.waitForEvent("popup");
@@ -57,4 +58,36 @@ test("an admin can prepare a model, drive it, and publish it to the practice gar
   await page.getByLabel("Practice car").selectOption(id);
   await expect(page.locator("#event")).toHaveText(name);
   await expect(page.locator("canvas")).toHaveAttribute("data-rendered", "true", { timeout: 15_000 });
+});
+
+
+test("Juggernaut replaces the selected race cars with a truck and a shitbox", async ({ browser }) => {
+  test.setTimeout(65_000);
+  const [host, guest] = await Promise.all([browser.newPage(), browser.newPage()]);
+  try {
+    await host.goto("/");
+    await host.getByRole("button", { name: "Multiplayer" }).click();
+    await host.getByLabel("Driver name").fill("Host");
+    await host.getByLabel("Server password").fill("playwright-room-fixture");
+    await host.getByLabel("Car", { exact: true }).selectOption("weekend-muscle");
+    await host.getByRole("button", { name: "Enter room" }).click();
+    await expect(host.locator("canvas")).toHaveAttribute("data-vehicle", "weekend-muscle");
+    await guest.goto(host.url());
+    await guest.getByLabel("Driver name").fill("Guest");
+    await guest.getByLabel("Server password").fill("playwright-room-fixture");
+    await guest.getByRole("button", { name: "Enter room" }).click();
+    for (const page of [host, guest]) {
+      await page.getByRole("button", { name: "Multiplayer" }).click();
+      await expect(page.locator("#roster li")).toHaveCount(2);
+      await page.locator("#ready").click();
+    }
+    await host.getByLabel("Game mode").selectOption("juggernaut");
+    await host.locator("#start").click();
+    await expect.poll(async () => {
+      const cars = await Promise.all([host, guest].map((page) => page.locator("canvas").getAttribute("data-vehicle")));
+      return cars.sort();
+    }, { timeout: 20_000 }).toEqual(["municipal-menace", "shitbox-deluxe"]);
+  } finally {
+    await Promise.all([host.close(), guest.close()]);
+  }
 });
