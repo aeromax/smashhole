@@ -1,5 +1,5 @@
 import R from "@dimforge/rapier3d-compat";
-import { damageConfig as cfg } from "@smashhole/shared";
+import { damageConfig as cfg, damageCar } from "@smashhole/shared";
 import { makeImpact, type Impact, type Vec } from "@smashhole/damage";
 import { Quaternion, Vector3 } from "three";
 
@@ -10,7 +10,7 @@ export class Contacts {
   private cooldown = 0;
   private scrapeCooldown = 0;
   private serial = 0;
-  read(world: R.World, body: R.RigidBody, speed: number): { hit: Impact | null; scrape: Vec | null } {
+  read(world: R.World, body: R.RigidBody, speed: number, model = damageCar): { hit: Impact | null; scrape: Vec | null } {
     const dt = world.timestep;
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.scrapeCooldown = Math.max(0, this.scrapeCooldown - dt);
@@ -61,7 +61,7 @@ export class Contacts {
     const direction = normal.normalize().applyQuaternion(rotation).toArray() as Vec;
     if (!this.cooldown && sum > cfg.minImpulse) {
       this.cooldown = cfg.contactInterval;
-      return { hit: makeImpact(local, direction, sum, ++this.serial), scrape: null };
+      return { hit: makeImpact(local, direction, sum, ++this.serial, model), scrape: null };
     }
     if (!this.scrapeCooldown && sum <= cfg.minImpulse && speed > cfg.scrapeSpeed) {
       this.scrapeCooldown = cfg.scrapeInterval;

@@ -44,3 +44,11 @@ For a remote host, configure the game server with the HTTPS-backed `LIVEKIT_PUBL
 ## Core game modes
 
 The host picks a mode in the multiplayer menu. When everyone is ready, select **Start**. Capture the Flag and Juggernaut rank drivers by score. Hot Potato and Sumo reward the last driver left. Infection lets the surviving drivers win by outlasting the clock. Sumo takes place on The Plate and plays as a best-of-five series.
+
+## Car Prep and the garage
+
+Set `ADMIN_PASSWORD` on the room server, then open `/admin/cars`. Import a GLB, glTF or FBX file. Include separate buffers and images when the source refers to them. Use the color-coded preview to tag panels, glass, lights and four wheels. Rotate the model if needed so the front points toward +Z. You can mark body paint, set the suspension wheel radius and choose a drivetrain and torque preset.
+
+Open **Test bay** to drive the current draft in The Pit using the normal controls. The browser keeps the draft between tabs. **Publish to garage** writes `car.json` and `car.glb` and immediately adds the car to the practice and multiplayer pickers. Set `CAR_CONTENT_DIR` to a persistent volume in hosted environments. Leave it unset to save under `content/cars` locally. Published car IDs are unique and immutable so room members receive the same parts and physics.
+
+The six starter cars include the Pit Sedan, Shitbox Deluxe, Weekend Muscle, Mall Crawler, Municipal Menace and Last Ride Hearse. Juggernaut uses the Municipal Menace garbage truck and Shitbox Deluxe opponents. The editor limits imported meshes to 60,000 triangles. It publishes geometry and base colors and leaves source textures in the original file.

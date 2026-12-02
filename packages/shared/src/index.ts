@@ -17,3 +17,5 @@ export { car, physics } from "./driving.ts";
 export { damageConfig, damageCar } from "./damage-config.ts";
 export * from "./multiplayer.ts";
 export { voiceConfig } from "./voice.ts";
+
+export * from "./garage.ts";

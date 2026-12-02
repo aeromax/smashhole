@@ -1,3 +1,4 @@
+import { carId } from "./garage.ts";
 import { z } from "zod";
 import raw from "../../../content/config/modes.json" with { type: "json" };
 const positive = z.number().positive();
@@ -75,6 +76,7 @@ export type Hit = z.infer<typeof hitSchema>;
 export const profile = z.object({
   nickname: z.string().trim().min(1).max(24),
   paint: z.string().regex(/^#[0-9a-f]{6}$/i),
+  carId: carId.default("pit-sedan"),
 });
 export const modeNames = {
   derby: "Classic Derby",
@@ -101,6 +103,7 @@ export interface Driver {
   id: string;
   nickname: string;
   paint: string;
+  carId: string;
   slot: number;
   life: number;
   ready: boolean;

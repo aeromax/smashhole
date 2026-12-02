@@ -4,6 +4,7 @@ import {
   fireRadius,
   rules,
   type Driver,
+  type Vehicle,
   type Frame,
   type Hit,
   type Lobby,
@@ -13,6 +14,7 @@ import {
 } from "@smashhole/shared";
 type Entry = Driver & {
   damage: Damage;
+  selectedCar: string;
   hits: Hit[];
   frame?: Frame;
   respawn: number;
@@ -37,7 +39,7 @@ export class Match {
   private objective: Objective = this.blankObjective();
   private serial = 0;
 
-  constructor(private readonly random = Math.random) {}
+  constructor(private readonly random = Math.random, readonly vehicles = new Map<string, Vehicle>()) {}
 
   private blankObjective(): Objective {
     return {
@@ -160,7 +162,7 @@ export class Match {
   private topScore() {
     return [...this.cars.values()].sort((a, b) => b.score - a.score || a.slot - b.slot)[0];
   }
-  join(id: string, nickname: string, paint: string) {
+  join(id: string, nickname: string, paint: string, carId = "pit-sedan") {
     const slots = new Set(Array.from(this.cars.values(), (p) => p.slot));
     let slot = 0;
     while (slots.has(slot)) slot++;
@@ -168,6 +170,8 @@ export class Match {
       id,
       nickname,
       paint,
+      selectedCar: carId,
+      carId,
       slot,
       life: ++this.serial,
       alive: this.phase === "free",
@@ -176,7 +180,7 @@ export class Match {
       wins: 0,
       role: "driver",
       score: 0,
-      damage: new Damage(),
+      damage: new Damage(this.vehicles.get(carId)?.damage),
       hits: [],
       respawn: 0,
       attacker: "",
@@ -197,10 +201,11 @@ export class Match {
       serverTime: now,
       drivers: Array.from(
         this.cars.values(),
-        ({ id, nickname, paint, slot, life, ready, alive, online, wins, score, role }) => ({
+        ({ id, nickname, paint, carId, slot, life, ready, alive, online, wins, score, role }) => ({
           id,
           nickname,
           paint,
+          carId,
           slot,
           life,
           ready,
@@ -214,11 +219,14 @@ export class Match {
     };
   }
   private fresh(p: Entry) {
+    const carId = this.phase === "derby" && this.mode === "juggernaut"
+      ? (p.role === "juggernaut" ? "municipal-menace" : "shitbox-deluxe") : p.selectedCar;
     Object.assign(p, {
+      carId,
       life: ++this.serial,
       alive: true,
       frame: undefined,
-      damage: new Damage(),
+      damage: new Damage(this.vehicles.get(carId)?.damage),
       hits: [],
       respawn: 0,
       attacker: "",
@@ -253,10 +261,7 @@ export class Match {
     this.phase = "derby";
     const duration = this.mode === "bomb" || this.mode === "sumo" ? 0 : rules[this.mode].roundMs;
     this.ends = duration ? now + duration : 0;
-    for (const p of players) {
-      this.fresh(p);
-      p.role = "driver";
-    }
+    for (const p of players) p.role = "driver";
     if (this.mode === "flag") this.objective.availableAt = now + rules.flag.countdownMs;
     if (this.mode === "bomb") this.assignBomb(now);
     if (this.mode === "juggernaut" || this.mode === "infection") {
@@ -264,6 +269,7 @@ export class Match {
       chosen.role = this.mode === "juggernaut" ? "juggernaut" : "infected";
       if (this.mode === "juggernaut") this.objective.holder = chosen.id;
     }
+    for (const p of players) this.fresh(p);
     return true;
   }
   free(id: string) {
@@ -325,6 +331,7 @@ export class Match {
         if (p.role === "juggernaut" && credit?.alive) {
           p.role = "driver";
           credit.role = "juggernaut";
+          this.fresh(credit);
           credit.score += rules.juggernaut.takeoverPoints;
           this.objective.holder = credit.id;
         }
@@ -343,7 +350,10 @@ export class Match {
       if (this.mode === "juggernaut") {
         const replacement = this.pick(this.alive());
         this.objective.holder = replacement?.id ?? "";
-        if (replacement) replacement.role = "juggernaut";
+        if (replacement) {
+          replacement.role = "juggernaut";
+          this.fresh(replacement);
+        }
       }
     }
     if (id === this.host)
@@ -376,7 +386,7 @@ export class Match {
     if (this.mode === "sumo" || this.mode === "bomb")
       return alive.length <= 1 ? this.end(alive[0], 1) : false;
     if (alive.length > 1 && now < this.ends) return false;
-    const hp = (p: Entry) => p.damage.engine + [...p.damage.health.values()].reduce((a, b) => a + b, 0);
+    const hp = (p: Entry) => p.damage.integrity;
     return this.end(alive.sort((a, b) => hp(b) - hp(a) || a.slot - b.slot)[0], rules.derby.winPoints);
   }
 

@@ -1,6 +1,6 @@
 import { Damage, type Impact, type Vec } from "@smashhole/damage";
 import { Contacts } from "./contacts";
-import { damageConfig, rules } from "@smashhole/shared";
+import { damageConfig, rules, vehicleFor, wheelIds, type Vehicle } from "@smashhole/shared";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { car, physics as p, config } from "@smashhole/shared";
 import { Quaternion, Vector3 } from "three";
@@ -56,8 +56,7 @@ export function wallSegment(i: number) {
   };
 }
 
-function torque(rpm: number) {
-  const curve = car.torqueCurve;
+function torque(rpm: number, curve: typeof car.torqueCurve) {
   for (let i = 1; i < curve.length; i++) {
     const [r1, t1] = curve[i];
     if (rpm <= r1) {
@@ -84,7 +83,9 @@ export class Drive {
   onWreck?: () => void;
   readonly world = new RAPIER.World({ x: 0, y: -p.gravity, z: 0 });
   readonly body;
-  readonly wheels;
+  anchors = anchors;
+  wheels: RAPIER.DynamicRayCastVehicleController;
+  vehicle = vehicleFor();
   speed = 0;
   gear = 0;
   rpm = car.torqueCurve[0][0];
@@ -96,7 +97,7 @@ export class Drive {
   private up = new Vector3();
   private rotation = new Quaternion();
 
-  constructor() {
+  constructor(vehicle: Vehicle = vehicleFor()) {
     const w = this.world;
     w.timestep = 1 / p.hz;
     const arena = w.createRigidBody(RAPIER.RigidBodyDesc.fixed());
@@ -127,16 +128,29 @@ export class Drive {
         .setCanSleep(false),
     );
     this.body = body;
-    // Underbody, engine bay, trunk and roof share a single center of mass.
-    for (const [halfWidth, halfHeight, halfLength, y, z] of [
-      [0.89, 0.22, 1.15, 0, 0],
-      [0.82, 0.19, 0.51, 0, 1.64],
-      [0.82, 0.19, 0.51, 0, -1.64],
-      [0.75, 0.29, 0.84, 0.48, -0.26],
-    ]) {
+    this.wheels = this.install(vehicle);
+  }
+
+  useVehicle(vehicle: Vehicle) {
+    if (this.vehicle === vehicle) return;
+    this.world.removeVehicleController(this.wheels);
+    while (this.body.numColliders()) this.world.removeCollider(this.body.collider(0), false);
+    this.wheels = this.install(vehicle);
+  }
+
+  private install(vehicle: Vehicle) {
+    const { tuning: car, wheels: wheelCenters } = vehicle;
+    const w = this.world, body = this.body;
+    this.vehicle = vehicle;
+    this.anchors = vehicle.prepared
+      ? wheelCenters.map(([x, y, z]) => new Vector3(x, y + car.springLength, z))
+      : anchors;
+    this.damage = new Damage(vehicle.damage);
+    this.massMultiplier = 0;
+    for (const { size, center } of vehicle.colliders) {
       w.createCollider(
-        RAPIER.ColliderDesc.cuboid(halfWidth, halfHeight, halfLength)
-          .setTranslation(0, y, z)
+        RAPIER.ColliderDesc.cuboid(size[0] / 2, size[1] / 2, size[2] / 2)
+          .setTranslation(...center)
           .setDensity(0)
           .setCollisionGroups(0x00040005)
           .setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS),
@@ -145,25 +159,21 @@ export class Drive {
     }
     this.configureMass(1);
     const wheels = w.createVehicleController(body);
-    this.wheels = wheels;
     wheels.indexUpAxis = 1;
     wheels.setIndexForwardAxis = 2;
-    anchors.forEach((anchor, i) => {
-      wheels.addWheel(
-        anchor,
-        { x: 0, y: -1, z: 0 },
-        { x: -1, y: 0, z: 0 },
-        car.springLength,
-        car.wheelRadius,
-      );
+    this.anchors.forEach((anchor, i) => {
+      wheels.addWheel(anchor, { x: 0, y: -1, z: 0 }, { x: -1, y: 0, z: 0 }, car.springLength, car.wheelRadius);
       wheels.setWheelSuspensionStiffness(i, car.springStiffness);
       wheels.setWheelSuspensionCompression(i, car.compression);
       wheels.setWheelSuspensionRelaxation(i, car.relaxation);
       wheels.setWheelFrictionSlip(i, car.grip);
+      if (vehicle.prepared) wheels.setWheelMaxSuspensionForce(i, 100000);
     });
+    return wheels;
   }
 
   configureMass(multiplier: number) {
+    const car = this.vehicle.tuning;
     if (this.massMultiplier === multiplier) return;
     this.massMultiplier = multiplier;
     this.body.setAdditionalMassProperties(
@@ -187,20 +197,22 @@ export class Drive {
   }
 
   revive(p: [number, number, number], q: [number, number, number, number]) {
-    this.damage = new Damage();
+    this.damage = new Damage(this.vehicle.damage);
     this.held = 0;
     this.cooldown = 0;
     this.gear = 0;
     this.steer = 0;
     this.speed = 0;
     this.body.setEnabled(true);
-    this.body.setTranslation(new Vector3(...p), true);
+    const height = this.vehicle.tuning.wheelRadius - Math.min(...this.vehicle.wheels.map((wheel) => wheel[1]));
+    this.body.setTranslation(new Vector3(p[0], this.vehicle.prepared ? Math.max(p[1], height + 0.25) : p[1], p[2]), true);
     this.body.setRotation(new Quaternion(...q), true);
     this.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-    for (let i = 0; i < anchors.length; i++) this.wheels.setWheelMaxSuspensionForce(i, 100000);
+    for (let i = 0; i < this.anchors.length; i++) this.wheels.setWheelMaxSuspensionForce(i, 100000);
   }
   step(input: Input) {
+    const car = this.vehicle.tuning;
     const dt = this.world.timestep;
     const q = this.rotation.copy(this.body.rotation());
     const forward = this.forward.set(0, 0, 1).applyQuaternion(q);
@@ -225,16 +237,16 @@ export class Drive {
         ? 0
         : (this.massMultiplier *
             throttle *
-            torque(this.rpm) *
+            torque(this.rpm, car.torqueCurve) *
             car.gearRatios[this.gear] *
             car.finalDrive) /
           car.wheelRadius;
     this.steer +=
       ((input.steer * p.steerAngle) / (1 + abs * p.steerFalloff) - this.steer) *
       (1 - Math.exp(-p.steerResponse * dt));
-    for (let i = 0; i < anchors.length; i++) {
+    for (let i = 0; i < this.anchors.length; i++) {
       const front = i < 2;
-      const wheelId = "wheel_" + (front ? "front" : "rear") + "_" + (i % 2 === 0 ? "left" : "right");
+      const wheelId = wheelIds[i];
       const health = (this.damage.health.get(wheelId) ?? 0) / damageConfig.health.wheel;
       if (health === 0) {
         this.wheels.setWheelEngineForce(i, 0);
@@ -264,7 +276,7 @@ export class Drive {
       this.wheels.setWheelFrictionSlip(i, !front && input.handbrake ? car.handbrakeGrip : car.grip);
     }
     this.wheels.updateVehicle(dt, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC);
-    this.grounded = anchors.filter((_, i) => this.wheels.wheelIsInContact(i)).length;
+    this.grounded = this.anchors.filter((_, i) => this.wheels.wheelIsInContact(i)).length;
     const localTorque = this.grounded
       ? new Vector3(0, 0, forward.x * up.z - forward.z * up.x).multiplyScalar(-p.antiRoll)
       : new Vector3(input.brake - input.gas, 0, -input.steer).multiplyScalar(p.airTorque);
@@ -291,7 +303,7 @@ export class Drive {
       this.cooldown = p.resetCooldown;
     }
     this.world.step(this.contacts.queue);
-    const contact = this.contacts.read(this.world, this.body, abs);
+    const contact = this.contacts.read(this.world, this.body, abs, this.vehicle.damage);
     if (contact.hit) {
       if (this.contacts.attacker) {
         const boost = contact.hit.impulse * rules.network.remoteHitBoost;

@@ -46,3 +46,4 @@ dialog button:disabled { opacity:.45;cursor:default }
 
 #objective-status { position: fixed; right: 4vw; top: 132px; margin: 0; background: #181b15ee; padding: 8px 10px; color: #e4fa56; font: 600 13px monospace }
 #mode { color: inherit; background: #10130e; border: 1px solid #697060; padding: 6px }
+#garage { background: #20221f; border: 1px solid #b0ac98; color: inherit; max-width: 180px; }

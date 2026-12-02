@@ -12,7 +12,7 @@ export function showRole(model: T.Group, role: Role) {
   if (role === "driver") return;
   const truck = role === "juggernaut";
   const geometry = truck
-    ? new T.BoxGeometry(1.66, 1.42, 1.75)
+    ? new T.CylinderGeometry(0.25, 0.25, 0.14, 16)
     : new T.CylinderGeometry(0.9, 1.15, 0.08, 20);
   const material = new T.MeshStandardMaterial({
     color: truck ? 0xde9935 : 0x5dee33,
@@ -21,7 +21,7 @@ export function showRole(model: T.Group, role: Role) {
   const marker = new T.Mesh(geometry, material);
   marker.name = "role-marker";
   marker.userData.role = role;
-  marker.position.set(0, truck ? 0.8 : -0.38, truck ? -0.95 : 0);
+  marker.position.set(0, truck ? 2.51 : -0.38, truck ? -1.0 : 0);
   marker.castShadow = truck;
   model.add(marker);
 }
@@ -39,6 +39,8 @@ export class ModeView {
   private nextBeep = 0;
   private readonly hud = document.querySelector<HTMLElement>("#objective-status")!;
   private readonly title = document.querySelector<HTMLElement>("h1")!;
+
+  private readonly defaultTitle = this.title.textContent;
 
   constructor(scene: T.Scene) {
     this.plate = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 96), [
@@ -91,7 +93,7 @@ export class ModeView {
     const o = state?.objective;
     const owner = state?.drivers.find((p) => p.id === o?.holder);
     const holder = owner ? pose(owner.id) : undefined;
-    this.title.textContent = mode === "sumo" ? "The Plate" : "The Pit";
+    this.title.textContent = mode === "sumo" ? "The Plate" : this.defaultTitle;
     this.plate.visible = this.canyon.visible = mode === "sumo";
     if (o && this.plate.visible) this.plate.scale.set(o.plateRadius, 1, o.plateRadius);
     this.flag.visible =
