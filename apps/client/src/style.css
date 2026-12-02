@@ -31,4 +31,4 @@ dialog button:disabled { opacity:.45;cursor:default }
 #roster { padding:0; list-style:none } #roster li { border-left:4px solid; padding:3px 8px; margin:4px 0 }
 #race-clock { position:fixed; top:68px;right:4vw; font:600 15px monospace }
 
-#opponents {position:fixed;right:4vw;top:96px;font:600 12px/1.6 monospace;color:#fff5db;text-shadow:0 1px 4px black}
+#opponents {list-style:none;margin:0;padding:0;position:fixed;right:4vw;top:96px;font:600 12px/1.6 monospace;color:#fff5db;text-shadow:0 1px 4px black}

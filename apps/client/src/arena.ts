@@ -201,6 +201,7 @@ export async function showArena(canvas: HTMLCanvasElement, session: Session) {
     const pose = spawnPose(slot);
     drive.revive(pose.p, pose.q);
     model = sedan();
+    model.body.name = session.self?.id ?? "practice";
     paint(model, color);
     model.body.position.set(...pose.p);
     model.body.quaternion.set(...pose.q);
@@ -233,10 +234,13 @@ export async function showArena(canvas: HTMLCanvasElement, session: Session) {
       drive.body.setEnabled(false);
     }
     for (const [id, peer] of peers) {
-      const p = state?.drivers.find((d) => d.id === id && d.online);
+      const p = state?.drivers.find((d) => d.id === id);
       if (!p || p.life !== peer.driver.life) {
         peer.dispose();
         peers.delete(id);
+      } else {
+        peer.model.body.visible = p.online;
+        peer.body.setEnabled(p.online && p.alive);
       }
     }
     for (const p of state?.drivers ?? []) {
@@ -250,7 +254,7 @@ export async function showArena(canvas: HTMLCanvasElement, session: Session) {
     }
     telemetry.replaceChildren(
       ...Array.from(peers, ([id, p]) => {
-        const line = document.createElement("div");
+        const line = document.createElement("li");
         line.dataset.driver = id;
         line.textContent = p.driver.nickname;
         return line;

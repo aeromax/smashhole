@@ -1,3 +1,28 @@
+interface ObservedNode {
+  name: string;
+  children: ObservedNode[];
+  isScene?: boolean;
+  geometry?: { attributes: { position: { array: Float32Array } } };
+  getObjectByName(name: string): ObservedNode | undefined;
+}
+declare global {
+  interface Window {
+    derbyScene?: ObservedNode;
+  }
+}
+async function bodyShape(page: Page, id: string) {
+  return page.evaluate((id) => {
+    const body = window.derbyScene?.getObjectByName(id);
+    if (!body) return "";
+    let hash = 2166136261;
+    for (const part of body.children.filter((p) => p.name.startsWith("body_") || p.name === "roof")) {
+      const positions = part.geometry!.attributes.position.array;
+      for (const byte of new Uint8Array(positions.buffer, positions.byteOffset, positions.byteLength))
+        hash = Math.imul(hash ^ byte, 16777619);
+    }
+    return hash.toString(16);
+  }, id);
+}
 import { test, expect, type Page } from "@playwright/test";
 
 async function enter(page: Page, nickname: string, password = "playwright-room-fixture") {
@@ -18,6 +43,14 @@ test("two isolated drivers share movement, a wall impact and the Derby result at
   try {
     const [host, guest] = await Promise.all(contexts.map((c) => c.newPage()));
     for (const page of [host, guest]) {
+      await page.addInitScript(() => {
+        const devtools = new EventTarget();
+        Object.defineProperty(window, "__THREE_DEVTOOLS__", { value: devtools });
+        devtools.addEventListener("observe", (event) => {
+          const node = (event as CustomEvent<ObservedNode>).detail;
+          if (node.isScene) window.derbyScene = node;
+        });
+      });
       await page.routeWebSocket(/\/ws\//, (ws) => {
         const upstream = ws.connectToServer();
         ws.onMessage((data) => setTimeout(() => upstream.send(data), 75));
@@ -33,6 +66,10 @@ test("two isolated drivers share movement, a wall impact and the Derby result at
     await expect(guest.locator("#join-error")).not.toBeEmpty();
     await enter(guest, "Sam");
     await expect(guest.locator("#status")).toHaveText("Free Roam", { timeout: 15000 });
+    const driver = await guest.locator("#opponents li").first().getAttribute("data-driver");
+    if (!driver) throw new Error("Guest never received the host car");
+    const pristine = await bodyShape(host, driver);
+    expect(pristine).not.toBe("");
     await host.keyboard.down("w");
     await expect(guest.locator("#opponents")).toHaveText(/Alex · [1-9]\d* km\/h/, { timeout: 30000 });
     await expect
@@ -46,6 +83,15 @@ test("two isolated drivers share movement, a wall impact and the Derby result at
           return (await guest.locator("#opponents").textContent())?.includes("Body " + own + "%");
         },
         { timeout: 15000 },
+      )
+      .toBe(true);
+    await expect
+      .poll(
+        async () => {
+          const a = await bodyShape(host, driver);
+          return a !== pristine && a === (await bodyShape(guest, driver));
+        },
+        { timeout: 20000 },
       )
       .toBe(true);
     for (const page of [host, guest]) {

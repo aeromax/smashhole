@@ -47,6 +47,7 @@ export class Peer {
       this.body,
     );
     this.body.userData = { driver: driver.id };
+    this.model.body.name = driver.id;
     paint(this.model, driver.paint);
     scene.add(this.model.body);
     this.model.body.position.set(...pose.p);
