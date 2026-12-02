@@ -16,7 +16,7 @@ type Particle = {
 };
 export function crashEffects(
   scene: T.Scene,
-  drive: Drive,
+  drive: Pick<Drive, "damage" | "world" | "body">,
   model: ReturnType<typeof sedan>,
   sound: (strength: number, kind: "impact" | "boom" | "beep" | "scrape") => void,
 ) {
@@ -46,6 +46,7 @@ export function crashEffects(
   ring.visible = false;
   scene.add(ring);
   const matrix = new T.Object3D();
+  let dummyTorso: R.RigidBody | undefined;
   let shake = 0,
     beep = 0,
     ejected = false;
@@ -126,6 +127,7 @@ export function crashEffects(
         new T.Vector3(0, 6, 3).applyQuaternion(model.body.quaternion),
       );
     });
+    dummyTorso = bodies[0];
     for (let i = 1; i < bodies.length; i++) {
       const [x, y] = segments[i],
         anchorY = i === 1 ? 0.25 : i < 4 ? 0.17 : -0.23;
@@ -224,6 +226,7 @@ export function crashEffects(
       const d = debris[i];
       d.life -= dt;
       if (d.life <= 0) {
+        if (d.body === dummyTorso) dummyTorso = undefined;
         scene.remove(d.mesh);
         drive.world.removeRigidBody(d.body);
         debris.splice(i, 1);
@@ -261,9 +264,28 @@ export function crashEffects(
     return shake / cfg.shakeSeconds;
   }
   return {
+    get driverPosition() {
+      return dummyTorso?.translation() ?? model.body.position;
+    },
     impact,
     wreck,
     update,
+    dispose() {
+      for (const d of debris) {
+        d.mesh.removeFromParent();
+        drive.world.removeRigidBody(d.body);
+      }
+      debris.length = 0;
+      batch.removeFromParent();
+      batch.dispose();
+      batch.geometry.dispose();
+      batch.material.dispose();
+      ring.removeFromParent();
+      ring.geometry.dispose();
+      ring.material.dispose();
+      light.removeFromParent();
+      light.dispose();
+    },
     scrape(point: Vec) {
       pose();
       spray(worldPoint(point), 4, 0xffa82a, 0.03, 4, -5, 0.3);

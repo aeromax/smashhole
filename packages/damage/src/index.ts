@@ -15,31 +15,39 @@ function distance(part: Part, point: Vec) {
     ...point.map((v, i) => Math.max(0, Math.abs(v - part.center[i]) - part.size[i] / 2)),
   );
 }
-export function makeImpact(point: Vec, direction: Vec, impulse: number, seed: number): Impact | null {
+export function makeImpact(point: Vec, direction: Vec, impulse: number, seed: number, model = damageCar): Impact | null {
   if (impulse <= cfg.minImpulse) return null;
-  const closest = damageCar.parts.reduce((a, b) => (distance(a, point) <= distance(b, point) ? a : b));
+  const closest = model.parts.reduce((a, b) => (distance(a, point) <= distance(b, point) ? a : b));
   return {
     partId: closest.id,
     localPoint: point,
     localDir: direction,
     impulse,
     seed,
-    magnitude: Math.min(cfg.maxHit, (impulse - cfg.minImpulse) * cfg.impulseScale * damageCar.toughness),
+    magnitude: Math.min(cfg.maxHit, (impulse - cfg.minImpulse) * cfg.impulseScale * model.toughness),
   };
 }
 
 export class Damage {
-  health = new Map(damageCar.parts.map((p) => [p.id, cfg.health[p.kind]]));
+  health: Map<string, number>;
+  private readonly initial: number;
+  constructor(readonly model = damageCar) {
+    this.health = new Map(model.parts.map((p) => [p.id, cfg.health[p.kind]]));
+    this.initial = [...this.health.values()].reduce((a, b) => a + b, cfg.health.engine);
+  }
   engine = cfg.health.engine;
   fuse: number | null = null;
   wrecked = false;
+  get integrity() {
+    return [...this.health.values()].reduce((a, b) => a + b, this.engine) / this.initial;
+  }
   get power() {
     return this.wrecked ? 0 : Math.min(1, this.engine / (cfg.health.engine * cfg.powerThreshold));
   }
   apply(hit: Impact) {
     const changes: { part: Part; amount: number; broken: boolean }[] = [];
     if (this.wrecked) return changes;
-    for (const part of damageCar.parts) {
+    for (const part of this.model.parts) {
       const hp = this.health.get(part.id) ?? 0;
       const falloff = 1 - distance(part, hit.localPoint) / cfg.transferRadius;
       if (hp <= 0 || falloff <= 0) continue;
@@ -48,7 +56,8 @@ export class Damage {
       this.health.set(part.id, Math.max(0, hp - amount));
       changes.push({ part, amount, broken: hp <= amount });
     }
-    const nose = damageCar.parts.find((p) => p.id === "body_front");
+    const nose = this.model.parts.find((p) => p.id === "body_front") ??
+      this.model.parts.filter((p) => p.kind === "body").reduce((a, b) => a.center[2] >= b.center[2] ? a : b);
     if (nose)
       this.engine = Math.max(
         0,
@@ -57,7 +66,7 @@ export class Damage {
             cfg.engineTransfer *
             Math.max(0, 1 - distance(nose, hit.localPoint) / cfg.transferRadius),
       );
-    const body = damageCar.parts.filter((p) => p.kind === "body");
+    const body = this.model.parts.filter((p) => p.kind === "body");
     const bodyFraction =
       body.reduce((sum, p) => sum + (this.health.get(p.id) ?? 0), 0) / (body.length * cfg.health.body);
     if (bodyFraction < cfg.wreckBodyFraction) this.fuse = 0;

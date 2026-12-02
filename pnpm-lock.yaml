@@ -41,6 +41,9 @@ importers:
       '@smashhole/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      livekit-client:
+        specifier: 2.26.2
+        version: 2.26.2(@types/dom-mediacapture-record@1.0.22)
       three:
         specifier: ^0.183.0
         version: 0.183.2
@@ -57,12 +60,18 @@ importers:
 
   apps/server:
     dependencies:
+      '@smashhole/damage':
+        specifier: workspace:*
+        version: link:../../packages/damage
       '@smashhole/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       colyseus:
         specifier: ^0.17.0
-        version: 0.17.11(@colyseus/auth@0.17.9(@colyseus/core@0.17.56)(express@5.3.0))(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/core@0.17.56)(@colyseus/redis-driver@0.17.9(@colyseus/core@0.17.56))(@colyseus/redis-presence@0.17.9(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.56)(express@5.3.0))(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/uwebsockets-transport@0.17.23(@colyseus/core@0.17.56))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.56)(express@5.3.0))(@pm2/io@6.1.0)(express@5.3.0)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(tsx@4.23.15))(zod@4.6.7)
+        version: 0.17.11(@colyseus/auth@0.17.9(@colyseus/core@0.17.56)(express@5.3.0))(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/core@0.17.56)(@colyseus/redis-driver@0.17.9(@colyseus/core@0.17.56))(@colyseus/redis-presence@0.17.9(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/uwebsockets-transport@0.17.23(@colyseus/core@0.17.56))(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@5.3.0)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(tsx@4.23.15))(zod@4.6.7)
+      livekit-server-sdk:
+        specifier: 2.20.1
+        version: 2.20.1
     devDependencies:
       tsx:
         specifier: ^4.20.0
@@ -156,6 +165,9 @@ packages:
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [win32]
+
+  '@bufbuild/protobuf@1.10.1':
+    resolution: {integrity: sha512-wJ8ReQbHxsAfXhrf9ixl0aYbZorRuOWpBNzm8pL8ftmSxQx/wnJD5Eg861NwJU/czy2VXFIebCeZnZrI9rktIQ==}
 
   '@colyseus/auth@0.17.9':
     resolution: {integrity: sha512-f7d+pdRfM9RIlp/1CD5R/PTXR2qTUlI36ihDZCIylIunw5zck8R/P+T3w85dlbLr86aXqWe4/cIPGhLOaalFLA==}
@@ -441,6 +453,15 @@ packages:
   '@jridgewell/sourcemap-codec@1.6.0':
     resolution: {integrity: sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw==}
 
+  '@livekit/mutex@1.1.1':
+    resolution: {integrity: sha512-EsshAucklmpuUAfkABPxJNhzj9v2sG7JuzFDL4ML1oJQSV14sqrpTYnsaOudMAw9yOaW53NU3QQTlUQoRs4czw==}
+
+  '@livekit/protocol@1.54.1':
+    resolution: {integrity: sha512-eW6iAeKQdljAD4aDmANnV2SE0iQ06Atw2F1F4kIiy4lXaD5bNTlfAnH27B+ZKgu49Nrnn172JnRQ3WxXVBhlBQ==}
+
+  '@livekit/protocol@1.54.2':
+    resolution: {integrity: sha512-wnzFSGpXhgkKWpzFNIvPkgdPh37L8y+2pyZAE3ohZDX9Z07pePdaKiYnhbpE0juNWyqx92O6wnYLH+W9PnooPA==}
+
   '@msgpackr-extract/msgpackr-extract-darwin-arm64@3.0.7':
     resolution: {integrity: sha512-2zPHLn+MuGJ6GP/5jDrwa9Jy0CI+D3Ibpvopf5SFfmc1G9gdofR4uB7YrJAAp4vodn/7iDOciyv8bgkRPLw7cA==}
     cpu: [arm64]
@@ -603,6 +624,9 @@ packages:
   '@types/deep-eql@4.0.2':
     resolution: {integrity: sha512-c9h9dVVMigMPc4bwTvC5dxqtqJZwQPePsWjPlpSOnojbor6pGqdk541lfA7AqFQr5pB1BRdq0juY9db81BwyFw==}
 
+  '@types/dom-mediacapture-record@1.0.22':
+    resolution: {integrity: sha512-mUMZLK3NvwRLcAAT9qmcK+9p7tpU2FHdDsntR3YI4+GY88XrgG4XiE7u1Q2LAN2/FZOz/tdMDC3GQCR4T8nFuw==}
+
   '@types/estree@1.0.11':
     resolution: {integrity: sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg==}
 
@@ -614,6 +638,9 @@ packages:
 
   '@types/node@24.19.4':
     resolution: {integrity: sha512-s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw==}
+
+  '@types/sdp-transform@2.15.0':
+    resolution: {integrity: sha512-ikIFF0EaYt/2XetIYYVeMj6SB52oVXFasJUXDzWHgzNJS5ep2Pbsu7f8f3Za+dEie8HQtt3Zr9mHYBpWT0XgxQ==}
 
   '@types/stats.js@0.17.4':
     resolution: {integrity: sha512-jIBvWWShCvlBqBNIZt0KAshWpvSjhkwkEu4ZUcASoAvhmrgAUI2t1dXrjSL4xXVLB4FznPrIsX3nKXFl/Dt4vA==}
@@ -878,6 +905,10 @@ packages:
   eventemitter2@6.4.9:
     resolution: {integrity: sha512-JEPTiaOt9f04oa6NOkc4aH+nVp5I3wEjpHbIPqfgCdD5v5bUzy7xQqwcVO2aDQgOWhI28da57HksMrzK9HlRxg==}
 
+  events@3.3.0:
+    resolution: {integrity: sha512-mQw+2fkQbALzQ7V0MY0IqdnXNOeTtP4r0lN9z7AAawCXgqea7bDii20AYrIBrFd/Hx0M2Ocz6S111CaFkUcb0Q==}
+    engines: {node: '>=0.8.x'}
+
   expect-type@1.4.0:
     resolution: {integrity: sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==}
     engines: {node: '>=12.0.0'}
@@ -997,6 +1028,12 @@ packages:
   is-promise@4.0.0:
     resolution: {integrity: sha512-hvpoI6korhJMnej285dSg6nu1+e6uxs7zG3BYAm5byqDsgJNWwxzM6z6iZiAgQR4TJ30JmBTOwqZUw3WlyH3AQ==}
 
+  jose@5.10.0:
+    resolution: {integrity: sha512-s+3Al/p9g32Iq+oqXxkW//7jk2Vig6FF1CFqzVXoTUXt2qz89YWbL+OwS17NFYEvxC35n0FKeGO2LGYSxeM2Gg==}
+
+  jose@6.2.19:
+    resolution: {integrity: sha512-NnThKzdK4dJTUQOBoMB0bF3Xmw4EtbFTo4xzeLaoBwcuOdBVDQcKB3/86DUTWjVMXkZOdaqZVo2OU6DllhS+9Q==}
+
   jsonwebtoken@9.0.3:
     resolution: {integrity: sha512-MT/xP0CrubFRNLNKvxJ2BYfy53Zkm++5bX9dtuPbqAeQpTVe0MQTFhao8+Cp//EmJp244xt6Drw/GVEGCUj40g==}
     engines: {node: '>=12', npm: '>=6'}
@@ -1084,6 +1121,15 @@ packages:
     resolution: {integrity: sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA==}
     engines: {node: '>= 12.0.0'}
 
+  livekit-client@2.26.2:
+    resolution: {integrity: sha512-SfY8Z/chzonpng1fyRxrzBOwJXeOMf2eDdlaTvKa8Bm8E35c8hPEzDCRT2YiUqQr1lWXPFiW3nWTlhrWWB2TjQ==}
+    peerDependencies:
+      '@types/dom-mediacapture-record': ^1
+
+  livekit-server-sdk@2.20.1:
+    resolution: {integrity: sha512-41/6Piz6emgjco9+kXbiu98qsuoOKbCE4tUZMcBan0r1b5phoCiuLYoanLDAd74Cd0i6GNaUn6KLb8hR1lDhCw==}
+    engines: {node: '>=19'}
+
   lodash.includes@4.3.0:
     resolution: {integrity: sha512-W3Bx6mdkRTGtlJISOvVD/lbqjTlPPUDTMnlXZFnVwi9NKJ6tiAk6LVdlhZMm17VZisqhKcgzpO5Wz91PCt5b0w==}
 
@@ -1108,9 +1154,17 @@ packages:
   lodash@4.18.1:
     resolution: {integrity: sha512-dMInicTPVE8d1e5otfwmmjlxkZoUpiVLwyeTdUsi/Caj/gfzzblBcCE5sRHV/AsjuCmxWrte2TNGSYuCeCq+0Q==}
 
+  loglevel@1.9.2:
+    resolution: {integrity: sha512-HgMmCqIJSAKqo68l0rS2AanEWfkxaZ5wNiEFb5ggm08lDs9Xl2KxBlX3PTcaD2chBM1gXAYf491/M2Rv8Jwayg==}
+    engines: {node: '>= 0.6.0'}
+
   lru-cache@6.0.0:
     resolution: {integrity: sha512-Jo6dJ04CmSjuznwJSS3pUeWmd/H0ffTlkXXgwZi+eq1UCmqQwCh+eLsYOYCwY991i2Fah4h1BEMCx4qThGbsiA==}
     engines: {node: '>=10'}
+
+  machina@7.0.1:
+    resolution: {integrity: sha512-0Xkgs8NeBvO2hW6bjJT8ewLWrMfh1haMPstaghpASWjXkLjRhtDiaJG1Kb7mslaOHxZYxpH7PIjpmirRVYbMMA==}
+    engines: {node: '>=22.22'}
 
   magic-string@0.30.21:
     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==}
@@ -1309,6 +1363,13 @@ packages:
   safer-buffer@2.1.2:
     resolution: {integrity: sha512-YZo3K82SD7Riyi0E1EQPojLz7kpepnSQI9IyPbHHg1XXXevb5dJI7tpyN2ADxGcQbHG7vcyRHk0cbwqcQriUtg==}
 
+  sdp-transform@2.15.0:
+    resolution: {integrity: sha512-KrOH82c/W+GYQ0LHqtr3caRpM3ITglq3ljGUIb8LTki7ByacJZ9z+piSGiwZDsRyhQbYBOBJgr2k6X4BZXi3Kw==}
+    hasBin: true
+
+  sdp@3.2.3:
+    resolution: {integrity: sha512-UYuY3JFaVa7Zc+rxxi8iblwD7mdloGxCzMEQIJPcCLiHKjjqMqLsruMkI+emgnYARkfHk4o7seEETABc4bwokg==}
+
   semver@7.5.4:
     resolution: {integrity: sha512-1bCSESV6Pv+i21Hvpxp3Dx+pSD8lIPt8uVjRrxAUt/nbswYc+tK6Y2btiULjd4+fnq15PX+nqQDC7Oft7WkwcA==}
     engines: {node: '>=10'}
@@ -1433,6 +1494,9 @@ packages:
   tslib@1.9.3:
     resolution: {integrity: sha512-4krF8scpejhaOgqzBEcGM7yDIEfi0/8+8zDRZhNZZ2kjmHJ4hv3zCbQWxoJGz1iw5U0Jl0nma13xzHXcncMavQ==}
 
+  tslib@2.8.1:
+    resolution: {integrity: sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w==}
+
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
 
@@ -1444,6 +1508,9 @@ packages:
   type-is@2.1.0:
     resolution: {integrity: sha512-faYHw0anBbc/kWF3zFTEnxSFOAGUX9GFbOBthvDdLsIlEoWOFOtS0zgCiQYwIskL9iGXZL3kAXD8OoZ4GmMATA==}
     engines: {node: '>= 18'}
+
+  typed-emitter@2.1.0:
+    resolution: {integrity: sha512-g/KzbYKbH5C2vPkaXGu8DJlHrGKHLsM25Zg9WuC9pMGfuvT+X25tZQWo5fK1BjBm8+UrVE9LDCvaY0CQk+fXDA==}
 
   typescript@5.9.3:
     resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
@@ -1558,6 +1625,10 @@ packages:
       jsdom:
         optional: true
 
+  webrtc-adapter@9.0.6:
+    resolution: {integrity: sha512-CHbl2ZQbxx164IgWRgzJno4hWtM4tFbRam1QfI3Yxhs3w/DvqluVxVWeXs3oL5/fbGkSNLKo0Ty5MgUWceNhog==}
+    engines: {node: '>=6.0.0', npm: '>=3.10.0'}
+
   why-is-node-running@2.3.0:
     resolution: {integrity: sha512-hUrmaWBdVDcxvYqnyh09zunKzROWjbZTiNy8dBEjkS7ehEDQibXJ7XvlmtbwuTclUiIyN+CyXQD4Vmko8fNm8w==}
     engines: {node: '>=8'}
@@ -1651,9 +1722,11 @@ snapshots:
   '@biomejs/cli-win32-x64@2.6.9':
     optional: true
 
+  '@bufbuild/protobuf@1.10.1': {}
+
   '@colyseus/auth@0.17.9(@colyseus/core@0.17.56)(express@5.3.0)':
     dependencies:
-      '@colyseus/core': 0.17.56(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.56)(express@5.3.0))(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)
+      '@colyseus/core': 0.17.56(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)
       '@types/jsonwebtoken': 9.0.10
       connect-redis: 7.1.1(express-session@1.19.0)
       express: 5.3.0
@@ -1675,7 +1748,7 @@ snapshots:
 
   '@colyseus/clock@2.0.3': {}
 
-  '@colyseus/core@0.17.56(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.56)(express@5.3.0))(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)':
+  '@colyseus/core@0.17.56(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)':
     dependencies:
       '@colyseus/better-call': 1.3.4(zod@4.6.7)
       '@colyseus/greeting-banner': 3.0.8
@@ -1696,9 +1769,9 @@ snapshots:
 
   '@colyseus/greeting-banner@3.0.8': {}
 
-  '@colyseus/monitor@0.17.9(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.56)(express@5.3.0))(@pm2/io@6.1.0)(zod@4.6.7)':
+  '@colyseus/monitor@0.17.9(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(zod@4.6.7)':
     dependencies:
-      '@colyseus/core': 0.17.56(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.56)(express@5.3.0))(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)
+      '@colyseus/core': 0.17.56(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)
       express: 5.3.0
       node-os-utils: 2.0.5
     transitivePeerDependencies:
@@ -1717,21 +1790,21 @@ snapshots:
     dependencies:
       '@colyseus/auth': 0.17.9(@colyseus/core@0.17.56)(express@5.3.0)
       '@colyseus/better-call': 1.3.4(zod@4.6.7)
-      '@colyseus/core': 0.17.56(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.56)(express@5.3.0))(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)
+      '@colyseus/core': 0.17.56(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)
       express: 5.3.0
     optionalDependencies:
       zod: 4.6.7
 
   '@colyseus/redis-driver@0.17.9(@colyseus/core@0.17.56)':
     dependencies:
-      '@colyseus/core': 0.17.56(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.56)(express@5.3.0))(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)
+      '@colyseus/core': 0.17.56(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)
       ioredis: 5.11.1
     transitivePeerDependencies:
       - supports-color
 
-  '@colyseus/redis-presence@0.17.9(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.56)(express@5.3.0))(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)':
+  '@colyseus/redis-presence@0.17.9(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)':
     dependencies:
-      '@colyseus/core': 0.17.56(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.56)(express@5.3.0))(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)
+      '@colyseus/core': 0.17.56(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)
       ioredis: 5.11.1
     transitivePeerDependencies:
       - '@colyseus/better-call'
@@ -1755,7 +1828,7 @@ snapshots:
       tslib: 2.9.1
       ws: 8.23.1
     optionalDependencies:
-      '@colyseus/core': 0.17.56(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.56)(express@5.3.0))(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)
+      '@colyseus/core': 0.17.56(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)
     transitivePeerDependencies:
       - bufferutil
       - typescript
@@ -1770,9 +1843,9 @@ snapshots:
     dependencies:
       '@colyseus/clock': 2.0.3
 
-  '@colyseus/tools@0.17.22(@colyseus/core@0.17.56)(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.56)(express@5.3.0))':
+  '@colyseus/tools@0.17.22(@colyseus/core@0.17.56)(@colyseus/ws-transport@0.17.13)':
     dependencies:
-      '@colyseus/core': 0.17.56(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.56)(express@5.3.0))(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)
+      '@colyseus/core': 0.17.56(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)
       '@colyseus/ws-transport': 0.17.13(@colyseus/core@0.17.56)(express@5.3.0)
       '@pm2/io': 6.1.0
       dotenv: 18.0.10
@@ -1781,12 +1854,12 @@ snapshots:
 
   '@colyseus/uwebsockets-transport@0.17.23(@colyseus/core@0.17.56)':
     dependencies:
-      '@colyseus/core': 0.17.56(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.56)(express@5.3.0))(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)
+      '@colyseus/core': 0.17.56(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)
       uWebSockets.js: https://codeload.github.com/uNetworking/uWebSockets.js/tar.gz/cfc9a40d8132a34881813cec3d5f8e3a185b3ce3
 
   '@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.56)(express@5.3.0)':
     dependencies:
-      '@colyseus/core': 0.17.56(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.56)(express@5.3.0))(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)
+      '@colyseus/core': 0.17.56(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)
       '@types/ws': 8.18.2
       ws: 8.23.1
     optionalDependencies:
@@ -1880,6 +1953,16 @@ snapshots:
   '@ioredis/commands@1.10.0': {}
 
   '@jridgewell/sourcemap-codec@1.6.0': {}
+
+  '@livekit/mutex@1.1.1': {}
+
+  '@livekit/protocol@1.54.1':
+    dependencies:
+      '@bufbuild/protobuf': 1.10.1
+
+  '@livekit/protocol@1.54.2':
+    dependencies:
+      '@bufbuild/protobuf': 1.10.1
 
   '@msgpackr-extract/msgpackr-extract-darwin-arm64@3.0.7':
     optional: true
@@ -1983,6 +2066,8 @@ snapshots:
 
   '@types/deep-eql@4.0.2': {}
 
+  '@types/dom-mediacapture-record@1.0.22': {}
+
   '@types/estree@1.0.11': {}
 
   '@types/jsonwebtoken@9.0.10':
@@ -1995,6 +2080,8 @@ snapshots:
   '@types/node@24.19.4':
     dependencies:
       undici-types: 7.24.6
+
+  '@types/sdp-transform@2.15.0': {}
 
   '@types/stats.js@0.17.4': {}
 
@@ -2137,16 +2224,16 @@ snapshots:
 
   color-name@1.1.4: {}
 
-  colyseus@0.17.11(@colyseus/auth@0.17.9(@colyseus/core@0.17.56)(express@5.3.0))(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/core@0.17.56)(@colyseus/redis-driver@0.17.9(@colyseus/core@0.17.56))(@colyseus/redis-presence@0.17.9(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.56)(express@5.3.0))(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/uwebsockets-transport@0.17.23(@colyseus/core@0.17.56))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.56)(express@5.3.0))(@pm2/io@6.1.0)(express@5.3.0)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(tsx@4.23.15))(zod@4.6.7):
+  colyseus@0.17.11(@colyseus/auth@0.17.9(@colyseus/core@0.17.56)(express@5.3.0))(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/core@0.17.56)(@colyseus/redis-driver@0.17.9(@colyseus/core@0.17.56))(@colyseus/redis-presence@0.17.9(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/uwebsockets-transport@0.17.23(@colyseus/core@0.17.56))(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@5.3.0)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(tsx@4.23.15))(zod@4.6.7):
     dependencies:
       '@colyseus/auth': 0.17.9(@colyseus/core@0.17.56)(express@5.3.0)
-      '@colyseus/core': 0.17.56(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.56)(express@5.3.0))(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)
-      '@colyseus/monitor': 0.17.9(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.56)(express@5.3.0))(@pm2/io@6.1.0)(zod@4.6.7)
+      '@colyseus/core': 0.17.56(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)
+      '@colyseus/monitor': 0.17.9(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(zod@4.6.7)
       '@colyseus/playground': 0.17.14(@colyseus/auth@0.17.9(@colyseus/core@0.17.56)(express@5.3.0))(@colyseus/core@0.17.56)(express@5.3.0)(zod@4.6.7)
       '@colyseus/redis-driver': 0.17.9(@colyseus/core@0.17.56)
-      '@colyseus/redis-presence': 0.17.9(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.56)(express@5.3.0))(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)
+      '@colyseus/redis-presence': 0.17.9(@colyseus/better-call@1.3.4(zod@4.6.7))(@colyseus/schema@4.0.31(typescript@5.9.3))(@colyseus/ws-transport@0.17.13)(@pm2/io@6.1.0)(express@5.3.0)(zod@4.6.7)
       '@colyseus/schema': 4.0.31(typescript@5.9.3)
-      '@colyseus/tools': 0.17.22(@colyseus/core@0.17.56)(@colyseus/ws-transport@0.17.13(@colyseus/core@0.17.56)(express@5.3.0))
+      '@colyseus/tools': 0.17.22(@colyseus/core@0.17.56)(@colyseus/ws-transport@0.17.13)
       '@colyseus/uwebsockets-transport': 0.17.23(@colyseus/core@0.17.56)
       '@colyseus/ws-transport': 0.17.13(@colyseus/core@0.17.56)(express@5.3.0)
     optionalDependencies:
@@ -2280,6 +2367,8 @@ snapshots:
   etag@1.8.1: {}
 
   eventemitter2@6.4.9: {}
+
+  events@3.3.0: {}
 
   expect-type@1.4.0: {}
 
@@ -2453,6 +2542,10 @@ snapshots:
 
   is-promise@4.0.0: {}
 
+  jose@5.10.0: {}
+
+  jose@6.2.19: {}
+
   jsonwebtoken@9.0.3:
     dependencies:
       jws: 4.0.1
@@ -2533,6 +2626,27 @@ snapshots:
       lightningcss-win32-arm64-msvc: 1.33.0
       lightningcss-win32-x64-msvc: 1.33.0
 
+  livekit-client@2.26.2(@types/dom-mediacapture-record@1.0.22):
+    dependencies:
+      '@livekit/mutex': 1.1.1
+      '@livekit/protocol': 1.54.2
+      '@types/dom-mediacapture-record': 1.0.22
+      '@types/sdp-transform': 2.15.0
+      events: 3.3.0
+      jose: 6.2.19
+      loglevel: 1.9.2
+      machina: 7.0.1
+      sdp-transform: 2.15.0
+      tslib: 2.8.1
+      typed-emitter: 2.1.0
+      webrtc-adapter: 9.0.6
+
+  livekit-server-sdk@2.20.1:
+    dependencies:
+      '@bufbuild/protobuf': 1.10.1
+      '@livekit/protocol': 1.54.1
+      jose: 5.10.0
+
   lodash.includes@4.3.0: {}
 
   lodash.isboolean@3.0.3: {}
@@ -2549,9 +2663,13 @@ snapshots:
 
   lodash@4.18.1: {}
 
+  loglevel@1.9.2: {}
+
   lru-cache@6.0.0:
     dependencies:
       yallist: 4.0.0
+
+  machina@7.0.1: {}
 
   magic-string@0.30.21:
     dependencies:
@@ -2747,6 +2865,10 @@ snapshots:
 
   safer-buffer@2.1.2: {}
 
+  sdp-transform@2.15.0: {}
+
+  sdp@3.2.3: {}
+
   semver@7.5.4:
     dependencies:
       lru-cache: 6.0.0
@@ -2872,6 +2994,8 @@ snapshots:
 
   tslib@1.9.3: {}
 
+  tslib@2.8.1: {}
+
   tslib@2.9.1: {}
 
   tsx@4.23.15:
@@ -2885,6 +3009,10 @@ snapshots:
       content-type: 2.1.0
       media-typer: 1.1.1
       mime-types: 3.0.2
+
+  typed-emitter@2.1.0:
+    optionalDependencies:
+      rxjs: 7.8.2
 
   typescript@5.9.3: {}
 
@@ -2942,6 +3070,10 @@ snapshots:
       '@types/node': 24.19.4
     transitivePeerDependencies:
       - msw
+
+  webrtc-adapter@9.0.6:
+    dependencies:
+      sdp: 3.2.3
 
   why-is-node-running@2.3.0:
     dependencies:

@@ -1,17 +1,22 @@
 import R from "@dimforge/rapier3d-compat";
-import { damageConfig as cfg } from "@smashhole/shared";
+import { damageConfig as cfg, damageCar } from "@smashhole/shared";
 import { makeImpact, type Impact, type Vec } from "@smashhole/damage";
 import { Quaternion, Vector3 } from "three";
 
 export class Contacts {
   readonly queue = new R.EventQueue(true);
+  attacker = "";
+  otherVelocity?: { x: number; y: number; z: number };
   private cooldown = 0;
   private scrapeCooldown = 0;
   private serial = 0;
-  read(world: R.World, body: R.RigidBody, speed: number): { hit: Impact | null; scrape: Vec | null } {
+  read(world: R.World, body: R.RigidBody, speed: number, model = damageCar): { hit: Impact | null; scrape: Vec | null } {
     const dt = world.timestep;
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.scrapeCooldown = Math.max(0, this.scrapeCooldown - dt);
+    this.attacker = "";
+    this.otherVelocity = undefined;
+    let strongest = 0;
     let sum = 0,
       weight = 0;
     const point = new Vector3(),
@@ -21,6 +26,13 @@ export class Contacts {
         b = world.getCollider(event.collider2());
       if (!a || !b || (a.parent()?.handle !== body.handle && b.parent()?.handle !== body.handle)) return;
       const impulse = event.totalForceMagnitude() * dt;
+      const other = a.parent()?.handle === body.handle ? b.parent() : a.parent();
+      const owner = other?.userData as { driver?: string } | undefined;
+      if (owner?.driver && impulse > strongest) {
+        strongest = impulse;
+        this.attacker = owner.driver;
+        this.otherVelocity = other?.linvel();
+      }
       if (impulse < cfg.scrapeImpulse) return;
       world.contactPair(a, b, (m) => {
         const n = m.numSolverContacts();
@@ -49,7 +61,7 @@ export class Contacts {
     const direction = normal.normalize().applyQuaternion(rotation).toArray() as Vec;
     if (!this.cooldown && sum > cfg.minImpulse) {
       this.cooldown = cfg.contactInterval;
-      return { hit: makeImpact(local, direction, sum, ++this.serial), scrape: null };
+      return { hit: makeImpact(local, direction, sum, ++this.serial, model), scrape: null };
     }
     if (!this.scrapeCooldown && sum <= cfg.minImpulse && speed > cfg.scrapeSpeed) {
       this.scrapeCooldown = cfg.scrapeInterval;
