@@ -1,6 +1,8 @@
 import { Client, type Room } from "@colyseus/sdk";
 import {
   config,
+  vehicleFor,
+  type Vehicle,
   modeNames,
   isMode,
   pack,
@@ -11,7 +13,24 @@ import {
   type Hit,
 } from "@smashhole/shared";
 
+import { carCatalog, loadCar } from "./car-storage";
+
 export class Session {
+  private readonly models = new Map<string, Vehicle>([["pit-sedan", vehicleFor()]]);
+  private readonly carLoads = new Map<string, Promise<Vehicle>>();
+  vehicle(id: string) { return this.models.get(id) ?? vehicleFor(); }
+  private loadVehicle(id: string) {
+    if (this.models.has(id)) return Promise.resolve(this.vehicle(id));
+    const pending = this.carLoads.get(id);
+    if (pending) return pending;
+    const load = loadCar(id).then((car) => {
+      const vehicle = vehicleFor(car);
+      this.models.set(id, vehicle);
+      return vehicle;
+    }).finally(() => this.carLoads.delete(id));
+    this.carLoads.set(id, load);
+    return load;
+  }
   room?: Room;
   state?: Lobby;
   connected = false;
@@ -24,7 +43,8 @@ export class Session {
   get self() {
     return this.state?.drivers.find((p) => p.id === this.room?.sessionId);
   }
-  constructor() {
+  constructor(practice?: Vehicle, soloOnly = false) {
+    if (practice?.prepared) this.models.set(practice.prepared.id, practice);
     const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
     const dialog = el<HTMLDialogElement>("rooms"),
       form = el<HTMLFormElement>("join-form");
@@ -32,6 +52,13 @@ export class Session {
       pass = el<HTMLInputElement>("password"),
       code = el<HTMLInputElement>("code"),
       paint = el<HTMLInputElement>("paint");
+    const carMenu = el<HTMLSelectElement>("room-car");
+    if (soloOnly) return;
+    void carCatalog().then((entries) => {
+      for (const entry of entries) if (entry.id !== "pit-sedan") carMenu.add(new Option(entry.name, entry.id));
+      const selected = practice?.prepared?.id ?? localStorage.getItem("room-car");
+      if (selected && entries.some((entry) => entry.id === selected)) carMenu.value = selected;
+    }).catch(() => {});
     nick.value = localStorage.getItem("driver-name") ?? "";
     paint.value = localStorage.getItem("driver-paint") ?? "#ea6627";
     pass.value = localStorage.getItem("room-password") ?? "";
@@ -97,7 +124,9 @@ export class Session {
       free.hidden = !host || s.phase === "free";
       el("retire").hidden = !me.alive || s.phase !== "derby";
     };
-    el("multiplayer").onclick = () => dialog.showModal();
+    const multiplayer = el<HTMLButtonElement>("multiplayer");
+    multiplayer.onclick = () => dialog.showModal();
+    multiplayer.disabled = false;
     el("close-rooms").onclick = () => dialog.close();
     if (invite) dialog.showModal();
     ready.onclick = () => this.room?.send("ready", !this.self?.ready);
@@ -134,7 +163,8 @@ export class Session {
       joinError.textContent = "";
       try {
         const client = new Client(location.origin.replace(/^http/, "ws") + "/ws");
-        const options = { nickname: nick.value.trim(), password: pass.value, paint: paint.value };
+        const options = { nickname: nick.value.trim(), password: pass.value, paint: paint.value, carId: carMenu.value };
+        await this.loadVehicle(options.carId);
         const id = code.value.trim().toUpperCase();
         const room = id
           ? await client.joinById(id, options)
@@ -144,6 +174,7 @@ export class Session {
         localStorage.setItem("room-password", pass.value);
         localStorage.setItem("driver-name", options.nickname);
         localStorage.setItem("driver-paint", paint.value);
+        localStorage.setItem("room-car", options.carId);
         history.replaceState(null, "", "/r/" + room.roomId);
         form.hidden = true;
         panel.hidden = false;
@@ -152,12 +183,28 @@ export class Session {
           this.voiceSeat = ticket;
           this.onVoiceSeat?.(ticket);
         });
-        room.onMessage("lobby", (s: Lobby) => {
+        let pendingLobby: Lobby;
+        room.onMessage("lobby", async (s: Lobby) => {
+          pendingLobby = s;
+          const missing = [...new Set(s.drivers.map((p) => p.carId).filter((id) => !this.models.has(id)))];
+          if (missing.length) {
+            try { await Promise.all(missing.map((id) => this.loadVehicle(id))); }
+            catch {
+              if (this.room === room && pendingLobby === s) {
+                await room.leave();
+                dialog.showModal();
+                joinError.textContent = "Could not load a car from this room.";
+              }
+              return;
+            }
+            if (this.room !== room || pendingLobby !== s) return;
+          }
           const prior = this.state?.phase;
           this.state = s;
           this.clockOffset = s.serverTime - Date.now();
           render();
           this.onState?.();
+          if (missing.length) room.send("sync");
           if (s.phase === "results" && prior !== "results" && !dialog.open) dialog.showModal();
         });
         room.onMessage("snapshot", (m) => {

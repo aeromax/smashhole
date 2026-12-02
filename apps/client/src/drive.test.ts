@@ -118,3 +118,29 @@ test("a crumbled Plate ring removes its collision surface", () => {
   run(1.5);
   expect(sim.body.translation().y).toBeLessThan(fallHeight);
 });
+
+test("a prepared truck drives and takes damage using its own parts after a chassis swap", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { garageCar, vehicleFor } = await import("@smashhole/shared");
+  const source = readFileSync(new URL("../../../content/cars/municipal-menace/car.json", import.meta.url), "utf8");
+  const truck = garageCar.parse(JSON.parse(source));
+  const vehicle = vehicleFor(truck);
+  spawn();
+  sim.useVehicle(vehicle);
+  sim.revive(p.spawn, [0, 0, 0, 1]);
+  run(1);
+  expect(sim.grounded).toBe(4);
+  expect(sim.body.numColliders()).toBe(3);
+  run(2, { gas: 1 });
+  expect(sim.speed * 3.6).toBeGreaterThan(20);
+  sim.body.setTranslation({ x: 0, y: 0.85, z: 30 }, true);
+  sim.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+  sim.body.setLinvel({ x: 0, y: 0, z: 50 / 3.6 }, true);
+  run(0.75);
+  expect(sim.damage.integrity).toBeLessThan(1);
+  expect(sim.damage.model.parts.some((part) => part.id.startsWith("compactor-hopper"))).toBe(true);
+  sim.useVehicle(vehicleFor());
+  sim.revive(p.spawn, [0, 0, 0, 1]);
+  expect(sim.body.numColliders()).toBe(4);
+  expect(sim.damage.integrity).toBe(1);
+});

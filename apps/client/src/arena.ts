@@ -8,19 +8,19 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { config } from "@smashhole/shared";
 
 import RAPIER from "@dimforge/rapier3d-compat";
-import { car, physics } from "@smashhole/shared";
-import { Drive, anchors, rampVertices, rampIndices, wallSegment, neutral } from "./drive";
+import { physics } from "@smashhole/shared";
+import { Drive, rampVertices, rampIndices, wallSegment, neutral } from "./drive";
 import { controls } from "./controls";
 import { GameAudio } from "./audio";
 import { VoiceChat } from "./voice";
 import { engineAudio } from "./engine";
 import { crashEffects } from "./crash-effects";
-import { damageConfig, damageCar } from "@smashhole/shared";
+import { damageConfig, vehicleFor, type Vehicle } from "@smashhole/shared";
 import { sedan } from "./sedan";
 
-export async function showArena(canvas: HTMLCanvasElement, session: Session) {
+export async function showArena(canvas: HTMLCanvasElement, session: Session, vehicle = vehicleFor()) {
   await RAPIER.init();
-  const drive = new Drive();
+  const drive = new Drive(vehicle);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -110,7 +110,8 @@ export async function showArena(canvas: HTMLCanvasElement, session: Session) {
   jump.castShadow = jump.receiveShadow = true;
   pit.add(jump);
   const modeView = new ModeView(scene);
-  let model = sedan();
+  let model = sedan(vehicle);
+  canvas.dataset.vehicle = vehicle.prepared?.id ?? "pit-sedan";
   scene.add(model.body);
   const camera = new THREE.PerspectiveCamera(physics.camera.fov, 1, 0.1, 600);
   const orbit = new OrbitControls(camera, canvas);
@@ -144,13 +145,16 @@ export async function showArena(canvas: HTMLCanvasElement, session: Session) {
   restart.addEventListener("click", () => {
     if (!session.room) location.reload();
   });
+  if (vehicle.prepared) {
+    drive.revive(physics.spawn, [0, 0, 0, 1]);
+  }
   drive.onImpact = (hit, changes) => {
     effects.impact(hit, changes);
-    const remaining = damageCar.parts.reduce(
+    const remaining = drive.damage.model.parts.reduce(
       (total, part) => total + (drive.damage.health.get(part.id) ?? 0),
       0,
     );
-    const initial = damageCar.parts.reduce((total, part) => total + damageConfig.health[part.kind], 0);
+    const initial = drive.damage.model.parts.reduce((total, part) => total + damageConfig.health[part.kind], 0);
     integrity.textContent = String(Math.round((100 * remaining) / initial));
   };
   drive.onScrape = (point) => effects.scrape(point);
@@ -205,19 +209,21 @@ export async function showArena(canvas: HTMLCanvasElement, session: Session) {
   fire.visible = false;
   fire.position.y = 1;
   scene.add(fire);
-  const reset = (slot: number, color: string) => {
+  const reset = (slot: number, color: string, next: Vehicle) => {
     effects.dispose();
     disposeModel(model);
     const pose = spawnPose(slot);
+    drive.useVehicle(next);
     drive.revive(pose.p, pose.q);
-    model = sedan();
+    model = sedan(next);
+    canvas.dataset.vehicle = next.prepared?.id ?? "pit-sedan";
     model.body.name = session.self?.id ?? "practice";
     paint(model, color);
     model.body.position.set(...pose.p);
     model.body.quaternion.set(...pose.q);
     scene.add(model.body);
     effects = crashEffects(scene, drive, model, audio.effect);
-    previous.set(...pose.p);
+    previous.copy(drive.body.translation());
     rotation.set(...pose.q);
     localIndex = 0;
     seq = 0;
@@ -229,15 +235,17 @@ export async function showArena(canvas: HTMLCanvasElement, session: Session) {
       me = session.self;
     if (me && localLife !== me.life) {
       localLife = me.life;
-      reset(me.slot, me.paint);
+      reset(me.slot, me.paint, session.vehicle(me.carId));
     }
     if (!me && localLife !== -1) {
       localLife = -1;
-      reset(0, "#ea6627");
+      reset(0, "#ea6627", vehicle);
     }
     const sumo = state?.mode === "sumo" && state.phase !== "free";
     pit.visible = !sumo;
     drive.usePlate(sumo ? state.objective.plateRadius : 0);
+    const garage = document.querySelector<HTMLSelectElement>("#garage");
+    if (garage) garage.disabled = !!session.room;
     drive.speedMultiplier =
       state?.phase === "derby" && state.mode === "flag" && state.objective.holder === me?.id
         ? rules.flag.speedMultiplier
@@ -281,7 +289,7 @@ export async function showArena(canvas: HTMLCanvasElement, session: Session) {
       if (p.id === me?.id || !p.online) continue;
       let peer = peers.get(p.id);
       if (!peer) {
-        peer = new Peer(p, scene, drive);
+        peer = new Peer(p, scene, drive, session.vehicle(p.carId));
         peers.set(p.id, peer);
       }
       showRole(peer.model.body, p.role);
@@ -338,7 +346,7 @@ export async function showArena(canvas: HTMLCanvasElement, session: Session) {
       wheel.rotation.z =
         (1 - (drive.damage.health.get(wheel.name) ?? 0) / damageConfig.health.wheel) *
         (i % 2 === 0 ? 0.18 : -0.18);
-      wheel.position.y = anchors[i].y - (drive.wheels.wheelSuspensionLength(i) ?? car.springLength);
+      wheel.position.y = drive.anchors[i].y - (drive.wheels.wheelSuspensionLength(i) ?? drive.vehicle.tuning.springLength);
       wheel.rotation.order = "YXZ";
       wheel.rotation.y = drive.wheels.wheelSteering(i) ?? 0;
       wheel.rotation.x = drive.wheels.wheelRotation(i) ?? 0;
@@ -360,7 +368,7 @@ export async function showArena(canvas: HTMLCanvasElement, session: Session) {
       camera.fov =
         physics.camera.fov +
         (physics.camera.fastFov - physics.camera.fov) *
-          Math.min(1, (Math.abs(drive.speed) * 3.6) / car.topSpeedKph);
+          Math.min(1, (Math.abs(drive.speed) * 3.6) / drive.vehicle.tuning.topSpeedKph);
       camera.updateProjectionMatrix();
     }
     hud.textContent = String(Math.round(Math.abs(drive.speed) * 3.6));
@@ -426,7 +434,7 @@ export async function showArena(canvas: HTMLCanvasElement, session: Session) {
       for (const line of Array.from(telemetry.children)) {
         const peer = peers.get((line as HTMLElement).dataset.driver ?? "");
         if (!peer) continue;
-        const initial = damageCar.parts.reduce((s, p) => s + damageConfig.health[p.kind], 0);
+        const initial = peer.damage.model.parts.reduce((s, p) => s + damageConfig.health[p.kind], 0);
         const fraction = [...peer.damage.health.values()].reduce((a, b) => a + b, 0) / initial;
         line.textContent =
           peer.driver.nickname +
