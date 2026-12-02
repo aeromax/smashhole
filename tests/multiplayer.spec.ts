@@ -82,7 +82,7 @@ test("two isolated drivers share movement, a wall impact and the Derby result at
     await expect.poll(async()=>[await host.locator("#status").textContent(),await host.locator("#join-error").textContent()],{timeout:20000}).toEqual(["Free Roam",""]);
     await guest.goto(host.url());
     await enter(guest, "Sam", "wrong");
-    await expect(guest.locator("#join-error")).not.toBeEmpty();
+    await expect(guest.locator("#join-error")).toContainText("Incorrect room password",{timeout:15000});
     await enter(guest, "Sam");
     await expect(guest.locator("#status")).toHaveText("Free Roam", { timeout: 15000 });
     const driver = await guest.locator("#opponents li").first().getAttribute("data-driver");

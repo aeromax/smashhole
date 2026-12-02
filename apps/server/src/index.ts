@@ -9,7 +9,7 @@ class PitRoom extends Room {
   maxClients = config.room.capacity;
   maxMessagesPerSecond = rules.network.snapshotHz * 2;
   private game = new Match();
-  onAuth(_client: Client, options: Record<string, unknown>) {
+  static async onAuth(_token: string, options: Record<string, unknown>) {
     if (
       typeof options.password !== "string" ||
       !timingSafeEqual(digest(options.password), digest(password))
