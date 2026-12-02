@@ -144,6 +144,7 @@ test("two isolated drivers share movement, a wall impact and the Derby result at
       await expect(page.locator("#round-status")).toHaveText("Free Roam");
       await page.locator("#ready").click();
     }
+    await expect(guest.getByLabel("Game mode")).toBeHidden();
     await host.getByLabel("Game mode").selectOption("sumo");
     await host.locator("#start").click();
     for (const page of [host, guest]) {
