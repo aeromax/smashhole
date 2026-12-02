@@ -1,0 +1,9 @@
+{
+  "hz": 60, "gravity": 9.81, "maxCatchupSteps": 8, "drag": 0.085, "angularDamping": 0.65,
+  "steerAngle": 0.54, "steerFalloff": 0.055, "steerResponse": 8,
+  "brakeImpulse": 38, "handbrakeImpulse": 25, "directionThreshold": 0.6,
+  "antiRoll": 900, "airTorque": 330, "resetHold": 2, "resetCooldown": 5, "resetSpeed": 1,
+  "spawn": [0,1.05,-27], "ramp": { "width": 7, "run": 10, "rise": 2.5, "startZ": -3 },
+  "camera": { "height": 3.3, "distance": 8.4, "lookAhead": 3.8, "response": 7, "fov": 57, "fastFov": 71 },
+  "padDeadzone": 0.13
+}

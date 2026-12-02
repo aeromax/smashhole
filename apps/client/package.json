@@ -1,0 +1,22 @@
+{
+  "name": "@smashhole/client",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@smashhole/damage": "workspace:*",
+    "@smashhole/shared": "workspace:*",
+    "@dimforge/rapier3d-compat": "0.21.0",
+    "@colyseus/sdk": "^0.17.0",
+    "three.quarks": "0.18.0",
+    "three": "^0.183.0",
+    "livekit-client": "2.26.2"
+  },
+  "devDependencies": {
+    "vite": "^8.0.0",
+    "@types/three": "^0.183.0"
+  }
+}

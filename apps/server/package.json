@@ -1,0 +1,17 @@
+{
+  "name": "@smashhole/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts"
+  },
+  "dependencies": {
+    "@smashhole/damage": "workspace:*",
+    "@smashhole/shared": "workspace:*",
+    "colyseus": "^0.17.0",
+    "livekit-server-sdk": "2.20.1"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.0"
+  }
+}

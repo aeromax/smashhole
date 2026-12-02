@@ -1,0 +1,26 @@
+name: Milestone checks
+on: [pull_request, workflow_dispatch]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint && pnpm test && pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:browser tests/voice.spec.ts
+      - run: pnpm test:browser tests/arena.spec.ts tests/multiplayer.spec.ts tests/car-prep.spec.ts
+      - name: Show LiveKit logs
+        if: failure()
+        run: docker compose -f infra/compose.dev.yml logs --tail 100 livekit
+      - name: Save browser failure details
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-failure-details
+          path: test-results/
+          if-no-files-found: ignore
