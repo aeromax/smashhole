@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 declare global {
   interface Window {
     testVoiceOutput?: AnalyserNode;
+    testVoiceDistance?: number;
   }
 }
 
@@ -21,7 +22,7 @@ test("four drivers hear proximity and radio over LiveKit and can mute a sender",
   baseURL,
   request,
 }) => {
-  test.setTimeout(240000);
+  test.setTimeout(135000);
   const response = await request.post("/api/voice-token");
   expect(response.status()).toBe(401);
   const contexts = await Promise.all(
@@ -34,24 +35,6 @@ test("four drivers hear proximity and radio over LiveKit and can mute a sender",
     for (const page of pages) {
       await page.addInitScript(() => {
         localStorage.setItem("voice-mode", "ptt");
-        // Keep rendering lightweight while four WebGL clients share one CI runner.
-        const devtools = new EventTarget();
-        Object.defineProperty(window, "__THREE_DEVTOOLS__", { value: devtools });
-        devtools.addEventListener("observe", (event) => {
-          const node = (event as CustomEvent).detail;
-          if (!node?.isWebGLRenderer) return;
-          queueMicrotask(() => {
-            node.shadowMap.enabled = false;
-            const render = node.render.bind(node);
-            let lastFrame = -Infinity;
-            node.render = (...args: unknown[]) => {
-              const now = performance.now();
-              if (now - lastFrame < 500) return;
-              lastFrame = now;
-              render(...args);
-            };
-          });
-        });
         const original = AudioContext.prototype.createGain;
         const counts = new WeakMap<AudioContext, number>();
         AudioContext.prototype.createGain = function () {
@@ -86,13 +69,41 @@ test("four drivers hear proximity and radio over LiveKit and can mute a sender",
         );
         navigator.mediaDevices.getUserMedia = async () => stream;
       });
+      await page.route(
+        (url) => url.pathname === "/" || url.pathname.startsWith("/r/"),
+        async (route) => {
+          if (route.request().resourceType() !== "document") {
+            await route.continue();
+            return;
+          }
+          const response = await route.fetch();
+          const html = (await response.text()).replace(
+            /<script[^>]+src="\/src\/main\.ts"><\/script>/,
+            "",
+          );
+          await route.fulfill({ response, body: html });
+        },
+      );
       page.on("pageerror", (error) => console.error("Voice browser error", error.message));
     }
     const host = pages[0];
-    await host.goto(baseURL!);
-    await host.locator("#multiplayer").click();
     for (const [index, page] of pages.entries()) {
-      if (index > 0) await page.goto(host.url());
+      await page.goto(index ? host.url() : baseURL!);
+      // The driving tests cover WebGL. Run the production session and mixer here with controlled car poses.
+      await page.addScriptTag({
+        type: "module",
+        content: `
+        import {Session} from "/src/room.ts";
+        import {GameAudio} from "/src/audio.ts";
+        import {VoiceChat} from "/src/voice.ts";
+        const session = new Session();
+        const voice = new VoiceChat(session, new GameAudio());
+        const ear = {x:0,y:0,z:0};
+        setInterval(() => voice.update(performance.now(), ear, {x:0,y:0,z:1}, {x:0,y:1,z:0},
+          () => ({position:{x:0,y:0,z:window.testVoiceDistance ?? 10},burning:false})), 35);
+      `,
+      });
+      if (index === 0) await page.locator("#multiplayer").click();
       await page.getByLabel("Driver name").fill("Driver " + index);
       await page.getByLabel("Server password").fill("playwright-room-fixture");
       await page.getByRole("button", { name: "Enter room" }).click();
@@ -126,11 +137,21 @@ test("four drivers hear proximity and radio over LiveKit and can mute a sender",
       timeout: 25000,
     });
     await expect.poll(() => voiceOutput(listener)).toBeGreaterThan(0.005);
+    expect(
+      await listener
+        .locator("audio")
+        .evaluateAll(
+          (elements) =>
+            elements.length > 0 && elements.every((element) => (element as HTMLAudioElement).muted),
+        ),
+    ).toBe(true);
     const near = await voiceOutput(listener);
-    await host.keyboard.down("w");
+    await listener.evaluate(() => {
+      window.testVoiceDistance = 90;
+    });
     const readOutput = () => voiceOutput(listener);
     await expect.poll(readOutput, { timeout: 35000 }).toBeLessThan(near * 0.8);
-    await host.keyboard.up("w");
+
     await host.keyboard.up("v");
 
     for (const [senderIndex, sender] of pages.entries()) {
@@ -159,6 +180,6 @@ test("four drivers hear proximity and radio over LiveKit and can mute a sender",
       );
     }
   } finally {
-    await Promise.all(contexts.map((context) => context.close()));
+    await Promise.allSettled(contexts.map((context) => context.close()));
   }
 });

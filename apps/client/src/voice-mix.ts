@@ -56,10 +56,10 @@ export class IncomingVoice {
   constructor(
     private context: AudioContext,
     private output: GainNode,
-    track: MediaStreamTrack,
+    stream: MediaStream,
     readonly channel: VoiceChannel,
   ) {
-    this.source = context.createMediaStreamSource(new MediaStream([track]));
+    this.source = context.createMediaStreamSource(stream);
     this.analyser = context.createAnalyser();
     this.analyser.fftSize = this.samples.length;
     this.volume = context.createGain();

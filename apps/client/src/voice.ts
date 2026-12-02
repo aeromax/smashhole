@@ -129,16 +129,18 @@ export class VoiceChat {
       this.removeTrack(publication.trackSid);
       // Keep a muted media element attached for browsers that require media playback to activate the receiver.
       const element = document.createElement("audio");
+      const stream = new MediaStream([track.mediaStreamTrack]);
       element.muted = true;
+      element.autoplay = true;
       element.hidden = true;
-      track.attach(element);
+      element.srcObject = stream;
       document.body.append(element);
-      const audio = new IncomingVoice(context, output, track.mediaStreamTrack, channel);
+      const audio = new IncomingVoice(context, output, stream, channel);
       this.tracks.set(publication.trackSid, {
         identity: participant.identity,
         audio,
         detach: () => {
-          track.detach(element);
+          element.srcObject = null;
           element.remove();
         },
       });
