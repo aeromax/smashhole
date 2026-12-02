@@ -1,17 +1,24 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { randomBytes, timingSafeEqual, createHash } from "node:crypto";
 import { type Client, defineRoom, defineServer, Room, ServerError } from "colyseus";
-import { config, hitSchema, profile, rules, unpack, pack } from "@smashhole/shared";
+import { config, hitSchema, isMode, profile, rules, unpack, pack, vehicleFor } from "@smashhole/shared";
+import { garageAsset, garageAuth, garageIndex, getGarageCar, publishCar } from "./garage";
 import { VoiceTickets } from "./voice";
 import { Match } from "./match";
 const password = process.env.SERVER_PASSWORD || randomBytes(12).toString("base64url");
 if (!process.env.SERVER_PASSWORD) console.info("Local multiplayer password:", password);
 const digest = (value: string) => createHash("sha256").update(value).digest();
 const voice = new VoiceTickets();
+const starterVehicles = new Map();
+for (const id of ["municipal-menace", "shitbox-deluxe"]) {
+  const car = await getGarageCar(id);
+  if (!car) throw new Error(`Missing starter car ${id}.`);
+  starterVehicles.set(id, vehicleFor(car));
+}
 class PitRoom extends Room {
   maxClients = config.room.capacity;
   maxMessagesPerSecond = rules.network.snapshotHz * 2;
-  private game = new Match();
+  private game = new Match(Math.random, new Map(starterVehicles));
   private voiceSeats = new Map<string, string>();
   static async onAuth(_token: string, options: Record<string, unknown>) {
     if (
@@ -19,8 +26,10 @@ class PitRoom extends Room {
       !timingSafeEqual(digest(options.password), digest(password))
     )
       throw new ServerError(403, "Incorrect room password.");
-    if (!profile.safeParse(options).success)
-      throw new ServerError(400, "Enter a nickname and paint color.");
+    const driver = profile.safeParse(options);
+    if (!driver.success) throw new ServerError(400, "Enter a valid driver name, paint and car.");
+    if (driver.data.carId !== "pit-sedan" && !await getGarageCar(driver.data.carId))
+      throw new ServerError(400, "That car is unavailable.");
     return true;
   }
   onCreate() {
@@ -63,6 +72,11 @@ class PitRoom extends Room {
       if (!hit.success) return;
       const strike = this.game.impact(c.sessionId, data.life, hit.data, data.attacker, Date.now());
       if (strike) this.broadcast("impact", strike);
+      if (
+        typeof data.attacker === "string" &&
+        this.game.claim(data.attacker, c.sessionId, data.life, hit.data.impulse, Date.now())
+      )
+        this.publish();
     });
     this.onMessage("ready", (c, ready) => {
       const p = this.game.cars.get(c.sessionId);
@@ -71,8 +85,17 @@ class PitRoom extends Room {
         this.publish();
       }
     });
-    this.onMessage("start", (c) => {
-      if (this.game.start(c.sessionId, Date.now())) this.publish();
+    this.onMessage("hit-claim", (c, data) => {
+      if (
+        typeof data?.victim !== "string" ||
+        !Number.isSafeInteger(data.life) ||
+        !Number.isFinite(data.impulse)
+      )
+        return;
+      if (this.game.claim(c.sessionId, data.victim, data.life, data.impulse, Date.now())) this.publish();
+    });
+    this.onMessage("start", (c, mode) => {
+      if (isMode(mode) && this.game.start(c.sessionId, Date.now(), mode)) this.publish();
     });
     this.onMessage("free", (c) => {
       if (this.game.free(c.sessionId)) this.publish();
@@ -87,9 +110,10 @@ class PitRoom extends Room {
   private publish() {
     this.broadcast("lobby", this.game.state());
   }
-  onJoin(c: Client, opts: unknown) {
+  async onJoin(c: Client, opts: unknown) {
     const p = profile.parse(opts);
-    this.game.join(c.sessionId, p.nickname, p.paint);
+    if (!this.game.vehicles.has(p.carId)) this.game.vehicles.set(p.carId, vehicleFor(await getGarageCar(p.carId)));
+    this.game.join(c.sessionId, p.nickname, p.paint, p.carId);
     this.publish();
   }
   private revokeVoice(id: string) {
@@ -118,6 +142,10 @@ class PitRoom extends Room {
 const server = defineServer({
   rooms: { [config.room.id]: defineRoom(PitRoom) },
   express(app) {
+    app.get("/api/cars", garageIndex);
+    app.get("/api/cars/:id/:asset", garageAsset);
+    app.get("/api/admin/cars", garageAuth);
+    app.post("/api/admin/cars", publishCar);
     app.post("/api/voice-token", async (req: IncomingMessage, res: ServerResponse) => {
       function reply(status: number, body: object) {
         res.writeHead(status, { "Cache-Control": "no-store", "Content-Type": "application/json" });

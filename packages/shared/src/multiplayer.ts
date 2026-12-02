@@ -1,8 +1,11 @@
+import { carId } from "./garage.ts";
 import { z } from "zod";
 import raw from "../../../content/config/modes.json" with { type: "json" };
+const positive = z.number().positive();
 export const rules = z
   .object({
     network: z.object({
+      claimWindowMs: positive,
       snapshotHz: z.number().positive(),
       interpolateMs: z.number().positive(),
       extrapolateMs: z.number().positive(),
@@ -10,6 +13,42 @@ export const rules = z
       remoteHitBoost: z.number().nonnegative(),
     }),
     free: z.object({ respawnMs: z.number().positive() }),
+    flag: z.object({
+      roundMs: positive,
+      countdownMs: positive,
+      dropMs: positive,
+      pickupRadius: positive,
+      stealImpulse: positive,
+      immunityMs: positive,
+      speedMultiplier: positive.max(1),
+      pointsPerSecond: positive,
+    }),
+    bomb: z.object({
+      minFuseMs: positive,
+      maxFuseMs: positive,
+      warningMs: positive,
+      passImpulse: positive,
+      noReturnMs: positive,
+    }),
+    sumo: z.object({
+      radius: positive,
+      rings: positive.int(),
+      ringMs: positive,
+      ringWidth: positive,
+      fallHeight: z.number().negative(),
+      maxRounds: positive.int(),
+      roundWins: positive.int(),
+      massMultiplier: positive,
+      damageMultiplier: positive,
+    }),
+    juggernaut: z.object({
+      roundMs: positive,
+      massMultiplier: positive,
+      healthMultiplier: positive,
+      wreckPoints: positive,
+      takeoverPoints: positive,
+    }),
+    infection: z.object({ roundMs: positive, infectImpulse: positive, massMultiplier: positive }),
     derby: z.object({
       roundMs: z.number().positive(),
       shrinkStartMs: z.number().positive(),
@@ -37,11 +76,34 @@ export type Hit = z.infer<typeof hitSchema>;
 export const profile = z.object({
   nickname: z.string().trim().min(1).max(24),
   paint: z.string().regex(/^#[0-9a-f]{6}$/i),
+  carId: carId.default("pit-sedan"),
 });
+export const modeNames = {
+  derby: "Classic Derby",
+  flag: "Capture the Flag",
+  bomb: "Hot Potato",
+  sumo: "Sumo",
+  juggernaut: "Juggernaut",
+  infection: "Infection",
+};
+export type Mode = keyof typeof modeNames;
+export function isMode(value: unknown): value is Mode {
+  return typeof value === "string" && Object.hasOwn(modeNames, value);
+}
+export type Role = "driver" | "infected" | "juggernaut";
+export interface Objective {
+  holder: string;
+  flagAt: V3;
+  availableAt: number;
+  bombWarning: number;
+  plateRadius: number;
+  lastSurvivor: string;
+}
 export interface Driver {
   id: string;
   nickname: string;
   paint: string;
+  carId: string;
   slot: number;
   life: number;
   ready: boolean;
@@ -49,10 +111,13 @@ export interface Driver {
   online: boolean;
   score: number;
   wins: number;
+  role: Role;
 }
 export interface Lobby {
   host: string;
   phase: "free" | "derby" | "results";
+  mode: Mode;
+  objective: Objective;
   round: number;
   ends: number;
   winner: string;
@@ -85,7 +150,9 @@ export function pack(f: Frame) {
     v = new DataView(bytes.buffer);
   v.setUint32(0, f.life, true);
   v.setUint32(4, f.seq, true);
-  [f.time, ...f.p, ...f.q, ...f.v, ...f.w, f.steer, f.gas, f.brake, f.spin].forEach((n, i) => { v.setFloat32(8 + i * 4, n, true); });
+  [f.time, ...f.p, ...f.q, ...f.v, ...f.w, f.steer, f.gas, f.brake, f.spin].forEach((n, i) => {
+    v.setFloat32(8 + i * 4, n, true);
+  });
   return bytes;
 }
 export function unpack(raw: unknown): Frame | null {

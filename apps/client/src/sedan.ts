@@ -1,18 +1,23 @@
 import * as T from "three";
-import { car, damageCar } from "@smashhole/shared";
+import { car, damageCar, vehicleFor, wheelIds, type Vehicle } from "@smashhole/shared";
 import { deform, type Impact, type Part } from "@smashhole/damage";
 import { anchors } from "./drive";
 
-export function sedan() {
+export function sedan(vehicle: Vehicle = vehicleFor()) {
+  const prepared = vehicle.prepared;
   const body = new T.Group(),
     parts = new Map<string, T.Mesh>(),
     original = new Map<string, Float32Array>();
   const wheels: T.Mesh[] = [];
-  for (const part of damageCar.parts) {
+  for (const part of prepared?.parts ?? damageCar.parts) {
     const isWheel = part.kind === "wheel";
-    const geometry = isWheel
+    const meshData = prepared?.parts.find((candidate) => candidate.id === part.id);
+    const geometry = meshData ? new T.BufferGeometry().setAttribute(
+      "position", new T.Float32BufferAttribute(meshData.vertices, 3),
+    ) : isWheel
       ? new T.CylinderGeometry(car.wheelRadius, car.wheelRadius, part.size[0], 20).rotateZ(Math.PI / 2)
       : new T.BoxGeometry(...part.size, 10, 4, 12);
+    if (meshData) geometry.computeVertexNormals();
     const material = new T.MeshStandardMaterial({
       color: part.color,
       metalness: 0.3,
@@ -21,8 +26,9 @@ export function sedan() {
     const mesh = new T.Mesh(geometry, material);
     mesh.position.set(...part.center);
     mesh.name = part.id;
+    mesh.userData.paint = meshData?.paint;
     mesh.castShadow = true;
-    if (isWheel) {
+    if (isWheel && !prepared) {
       mesh.position.copy(anchors[wheels.length]);
       const hub = new T.Mesh(
         new T.CylinderGeometry(0.19, 0.19, 0.31, 8).rotateZ(Math.PI / 2),
@@ -30,12 +36,16 @@ export function sedan() {
       );
       mesh.add(hub);
       wheels.push(mesh);
-    } else original.set(part.id, new Float32Array(geometry.attributes.position.array));
+    } else if (!isWheel) original.set(part.id, new Float32Array(geometry.attributes.position.array));
     body.add(mesh);
     parts.set(part.id, mesh);
   }
   // Seat and pillars remain visible through broken windows.
-  for (const side of [-1, 1]) {
+  if (prepared) wheelIds.forEach((id) => {
+    const mesh = parts.get(id);
+    if (mesh) wheels.push(mesh);
+  });
+  for (const side of prepared ? [] : [-1, 1]) {
     for (const z of [-1.13, 0.63]) {
       const pillar = new T.Mesh(
         new T.BoxGeometry(0.09, 0.59, 0.1),

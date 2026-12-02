@@ -40,3 +40,15 @@ Start the game with `pnpm dev` to run LiveKit alongside the game server. Join a 
 Open mic sends nearby speech automatically. Switch **Proximity mode** to **Hold V to talk** if you prefer push-to-talk. Hold **T** for radio across the room. On a standard controller, use **LB** for push-to-talk and **View** for radio. Wrecked drivers can transmit by radio. The room menu has master voice volume, plus mute and volume for each driver.
 
 For a remote host, configure the game server with the HTTPS-backed `LIVEKIT_PUBLIC_URL` (a `wss://` URL) and matching `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`. Proxy `/api` to the game server as well as `/ws`. LiveKit handles the WebRTC connection separately. See [LiveKit ports and firewall](https://docs.livekit.io/transport/self-hosting/ports-firewall/) for the required media and relay ports.
+
+## Core game modes
+
+The host picks a mode in the multiplayer menu. When everyone is ready, select **Start**. Capture the Flag and Juggernaut rank drivers by score. Hot Potato and Sumo reward the last driver left. Infection lets the surviving drivers win by outlasting the clock. Sumo takes place on The Plate and plays as a best-of-five series.
+
+## Car Prep and the garage
+
+Set `ADMIN_PASSWORD` on the room server, then open `/admin/cars`. Import a GLB, glTF or FBX file. Include separate buffers and images when the source refers to them. Use the color-coded preview to tag panels, glass, lights and four wheels. Rotate the model if needed so the front points toward +Z. You can mark body paint, set the suspension wheel radius and choose a drivetrain and torque preset.
+
+Open **Test bay** to drive the current draft in The Pit using the normal controls. The browser keeps the draft between tabs. **Publish to garage** writes `car.json` and `car.glb` and immediately adds the car to the practice and multiplayer pickers. Set `CAR_CONTENT_DIR` to a persistent volume in hosted environments. Leave it unset to save under `content/cars` locally. Published car IDs are unique and immutable so room members receive the same parts and physics.
+
+The six starter cars include the Pit Sedan, Shitbox Deluxe, Weekend Muscle, Mall Crawler, Municipal Menace and Last Ride Hearse. Juggernaut uses the Municipal Menace garbage truck and Shitbox Deluxe opponents. The editor limits imported meshes to 60,000 triangles. It publishes geometry and base colors and leaves source textures in the original file.
