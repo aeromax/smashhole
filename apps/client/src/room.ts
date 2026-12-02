@@ -124,7 +124,9 @@ export class Session {
       free.hidden = !host || s.phase === "free";
       el("retire").hidden = !me.alive || s.phase !== "derby";
     };
-    el("multiplayer").onclick = () => dialog.showModal();
+    const multiplayer = el<HTMLButtonElement>("multiplayer");
+    multiplayer.onclick = () => dialog.showModal();
+    multiplayer.disabled = false;
     el("close-rooms").onclick = () => dialog.close();
     if (invite) dialog.showModal();
     ready.onclick = () => this.room?.send("ready", !this.self?.ready);

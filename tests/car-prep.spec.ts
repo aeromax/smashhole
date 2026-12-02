@@ -25,13 +25,13 @@ test("an admin can prepare a model, drive it, and publish it to the practice gar
   const password = page.getByLabel("Admin password");
   await password.fill("invalid");
   await page.getByRole("button", { name: "Unlock" }).click();
-  await expect(page.getByRole("status")).toHaveText("Incorrect admin password.");
+  await expect(page.locator("#prep-status")).toHaveText("Incorrect admin password.");
   const anonymous = await request.post("/api/admin/cars", { data: {} });
   expect(anonymous.status()).toBe(401);
   await password.fill("playwright-admin-fixture");
   await page.getByRole("button", { name: "Unlock" }).click();
   await page.getByLabel("Model files").setInputFiles({ name: "fixture.glb", mimeType: "model/gltf-binary", buffer: model });
-  await expect(page.getByRole("status")).toContainText("5 pieces");
+  await expect(page.locator("#prep-status")).toContainText("5 pieces");
   for (const [index, corner] of wheelIds.entries()) {
     await page.getByLabel("Mesh piece").selectOption(String(index + 1));
     await expect(page.getByLabel("Part type")).toHaveValue("wheel");
@@ -49,7 +49,7 @@ test("an admin can prepare a model, drive it, and publish it to the practice gar
   await bay.close();
 
   await page.getByRole("button", { name: "Publish to garage" }).click();
-  await expect(page.getByRole("status")).toContainText(`Published ${name}`);
+  await expect(page.locator("#prep-status")).toContainText(`Published ${name}`);
   const id = name.toLowerCase().replace(" ", "-");
   const publishedModel = await request.get(`/api/cars/${id}/car.glb`);
   expect(publishedModel.ok()).toBe(true);

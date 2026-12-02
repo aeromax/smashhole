@@ -17,3 +17,10 @@ jobs:
       - name: Show LiveKit logs
         if: failure()
         run: docker compose -f infra/compose.dev.yml logs --tail 100 livekit
+      - name: Save browser failure details
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-failure-details
+          path: test-results/
+          if-no-files-found: ignore
