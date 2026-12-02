@@ -52,3 +52,9 @@ Set `ADMIN_PASSWORD` on the room server, then open `/admin/cars`. Import a GLB, 
 Open **Test bay** to drive the current draft in The Pit using the normal controls. The browser keeps the draft between tabs. **Publish to garage** writes `car.json` and `car.glb` and immediately adds the car to the practice and multiplayer pickers. Set `CAR_CONTENT_DIR` to a persistent volume in hosted environments. Leave it unset to save under `content/cars` locally. Published car IDs are unique and immutable so room members receive the same parts and physics.
 
 The six starter cars include the Pit Sedan, Shitbox Deluxe, Weekend Muscle, Mall Crawler, Municipal Menace and Last Ride Hearse. Juggernaut uses the Municipal Menace garbage truck and Shitbox Deluxe opponents. The editor limits imported meshes to 60,000 triangles. It publishes geometry and base colors and leaves source textures in the original file.
+
+## Deploy on Coolify
+
+Use the existing Git-backed application with build pack **Dockerfile**, base directory `/`, Dockerfile location `/Dockerfile` and internal port `3000`. Keep the health check at `/healthz`. Deploy the branch containing this Dockerfile and open the application's HTTPS domain. The server serves the game, room WebSockets and API through one port.
+
+Set `SERVER_PASSWORD` in Coolify for a stable multiplayer password. Set `ADMIN_PASSWORD` to enable Car Prep. Mount a persistent volume at `/app/data/cars` to keep cars published in Car Prep between deployments. If you use a host bind mount, give container UID 1000 write access to it. For voice, set `LIVEKIT_PUBLIC_URL` to your LiveKit Cloud `wss://` URL and add the matching `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`.

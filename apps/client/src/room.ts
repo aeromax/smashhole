@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { Client, type Room } from "@colyseus/sdk";
 import {
   config,
@@ -162,7 +163,8 @@ export class Session {
       submit.disabled = true;
       joinError.textContent = "";
       try {
-        const client = new Client(location.origin.replace(/^http/, "ws") + "/ws");
+        const origin = location.origin.replace(/^http/, "ws");
+        const client = new Client(import.meta.env.DEV ? origin + "/ws" : origin);
         const options = { nickname: nick.value.trim(), password: pass.value, paint: paint.value, carId: carMenu.value };
         await this.loadVehicle(options.carId);
         const id = code.value.trim().toUpperCase();

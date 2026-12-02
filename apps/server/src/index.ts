@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { randomBytes, timingSafeEqual, createHash } from "node:crypto";
 import { type Client, defineRoom, defineServer, Room, ServerError } from "colyseus";
@@ -139,9 +140,32 @@ class PitRoom extends Room {
     this.publish();
   }
 }
+const production = process.env.NODE_ENV === "production";
+const clientDist = fileURLToPath(new URL("../../client/dist/", import.meta.url));
+const port = production ? Number(process.env.PORT ?? 3000) : config.network.serverPort;
+if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("PORT must be between 1 and 65535.");
+
+type FileResponse = ServerResponse & {
+  sendFile(path: string, options: { root: string; immutable?: boolean; maxAge?: string }): void;
+};
+
 const server = defineServer({
   rooms: { [config.room.id]: defineRoom(PitRoom) },
   express(app) {
+    app.get("/healthz", (_req: IncomingMessage, res: ServerResponse) => {
+      res.writeHead(200, { "Content-Type": "text/plain" }).end("ok");
+    });
+    if (production) {
+      app.get(/^\/assets\/[a-z0-9_-][a-z0-9._-]*$/i, (req: IncomingMessage & { path: string }, res: FileResponse) => {
+        res.sendFile(req.path.slice(1), { root: clientDist, immutable: true, maxAge: "1y" });
+      });
+      function serveGame(_req: IncomingMessage, res: FileResponse) {
+        res.setHeader("Cache-Control", "no-cache");
+        res.sendFile("index.html", { root: clientDist });
+      }
+      app.get("/", serveGame);
+      app.get(["/admin/cars", /^\/r\/[a-f0-9]{10}\/?$/i], serveGame);
+    }
     app.get("/api/cars", garageIndex);
     app.get("/api/cars/:id/:asset", garageAsset);
     app.get("/api/admin/cars", garageAuth);
@@ -162,4 +186,4 @@ const server = defineServer({
     });
   },
 });
-await server.listen(config.network.serverPort, "127.0.0.1");
+await server.listen(port, production ? undefined : "127.0.0.1");
