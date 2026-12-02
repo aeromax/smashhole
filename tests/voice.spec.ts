@@ -90,18 +90,26 @@ test("four drivers hear proximity and radio over LiveKit and can mute a sender",
     for (const [index, page] of pages.entries()) {
       await page.goto(index ? host.url() : baseURL!);
       // The driving tests cover WebGL. Run the production session and mixer here with controlled car poses.
-      await page.addScriptTag({
-        type: "module",
-        content: `
-        import {Session} from "/src/room.ts";
-        import {GameAudio} from "/src/audio.ts";
-        import {VoiceChat} from "/src/voice.ts";
+      await page.evaluate(async () => {
+        const roomPath = "/src/room.ts",
+          audioPath = "/src/audio.ts",
+          voicePath = "/src/voice.ts";
+        const [{ Session }, { GameAudio }, { VoiceChat }] = await Promise.all([
+          import(roomPath),
+          import(audioPath),
+          import(voicePath),
+        ]);
         const session = new Session();
         const voice = new VoiceChat(session, new GameAudio());
-        const ear = {x:0,y:0,z:0};
-        setInterval(() => voice.update(performance.now(), ear, {x:0,y:0,z:1}, {x:0,y:1,z:0},
-          () => ({position:{x:0,y:0,z:window.testVoiceDistance ?? 10},burning:false})), 35);
-      `,
+        const ear = { x: 0, y: 0, z: 0 };
+        setInterval(
+          () =>
+            voice.update(performance.now(), ear, { x: 0, y: 0, z: 1 }, { x: 0, y: 1, z: 0 }, () => ({
+              position: { x: 0, y: 0, z: window.testVoiceDistance ?? 10 },
+              burning: false,
+            })),
+          35,
+        );
       });
       if (index === 0) await page.locator("#multiplayer").click();
       await page.getByLabel("Driver name").fill("Driver " + index);
@@ -109,6 +117,7 @@ test("four drivers hear proximity and radio over LiveKit and can mute a sender",
       await page.getByRole("button", { name: "Enter room" }).click();
       await expect(page.locator("#status")).toHaveText("Free Roam", { timeout: 20000 });
     }
+    console.log("Four game seats connected");
     for (const page of pages) {
       await page.bringToFront();
       await page.locator("#multiplayer").click();
@@ -124,6 +133,7 @@ test("four drivers hear proximity and radio over LiveKit and can mute a sender",
         )
         .toEqual(["Turn mic off", "Voice connected"]);
     }
+    console.log("Four LiveKit microphones published");
     await host.getByRole("button", { name: "Test mic", exact: true }).click();
     await expect
       .poll(async () => Number(await host.locator("#mic-meter").getAttribute("value")))
