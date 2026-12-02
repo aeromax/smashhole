@@ -41,7 +41,10 @@ export async function showArena(canvas: HTMLCanvasElement) {
   }
   const { length, width, barriers } = config.arena;
   box(550, 1, 550, 0x71523e, 0, -0.6, 0);
-  const dirt = new THREE.Mesh(new THREE.CircleGeometry(1, barriers), new THREE.MeshStandardMaterial({ color: 0x9e6240 }));
+  const dirt = new THREE.Mesh(
+    new THREE.CircleGeometry(1, barriers),
+    new THREE.MeshStandardMaterial({ color: 0x9e6240 }),
+  );
   dirt.rotation.x = -Math.PI / 2;
   dirt.scale.set(length / 2, width / 2, 1);
   dirt.receiveShadow = true;
@@ -65,7 +68,15 @@ export async function showArena(canvas: HTMLCanvasElement) {
   for (const side of [-1, 1]) {
     for (let row = 0; row < 6; row++) {
       const h = 1 + row * 0.85;
-      box(length * 0.52, h, 1.8, row % 2 ? 0x39494a : 0x59605a, 0, h / 2, side * (width / 2 + 4 + row * 1.7));
+      box(
+        length * 0.52,
+        h,
+        1.8,
+        row % 2 ? 0x39494a : 0x59605a,
+        0,
+        h / 2,
+        side * (width / 2 + 4 + row * 1.7),
+      );
     }
     for (const x of [-length / 3, length / 3]) {
       const z = side * (width / 2 + 6);
@@ -78,85 +89,103 @@ export async function showArena(canvas: HTMLCanvasElement) {
   }
 
   const ramp = new THREE.BufferGeometry();
-  ramp.setAttribute("position", new THREE.BufferAttribute(rampVertices,3));
+  ramp.setAttribute("position", new THREE.BufferAttribute(rampVertices, 3));
   ramp.setIndex(rampIndices);
   ramp.computeVertexNormals();
-  const jump = new THREE.Mesh(ramp.toNonIndexed(),new THREE.MeshStandardMaterial({ color:0xa19a77, flatShading:true }));
+  const jump = new THREE.Mesh(
+    ramp.toNonIndexed(),
+    new THREE.MeshStandardMaterial({ color: 0xa19a77, flatShading: true }),
+  );
   jump.castShadow = jump.receiveShadow = true;
   scene.add(jump);
   const model = sedan();
   scene.add(model.body);
   const camera = new THREE.PerspectiveCamera(physics.camera.fov, 1, 0.1, 600);
-  const orbit = new OrbitControls(camera,canvas);
-  orbit.enablePan=false;
-  orbit.maxPolarAngle=Math.PI*0.48;
-  orbit.minDistance=12;
-  orbit.maxDistance=170;
-  orbit.enabled=false;
-  const cameraButton=document.querySelector<HTMLButtonElement>("#view")!;
+  const orbit = new OrbitControls(camera, canvas);
+  orbit.enablePan = false;
+  orbit.maxPolarAngle = Math.PI * 0.48;
+  orbit.minDistance = 12;
+  orbit.maxDistance = 170;
+  orbit.enabled = false;
+  const cameraButton = document.querySelector<HTMLButtonElement>("#view")!;
   cameraButton.addEventListener("click", () => {
-    orbit.enabled=!orbit.enabled;
+    orbit.enabled = !orbit.enabled;
     if (orbit.enabled) {
-      camera.position.set(68,45,82);
-      orbit.target.set(0,1,0);
+      camera.position.set(68, 45, 82);
+      orbit.target.set(0, 1, 0);
       orbit.update();
     }
-    cameraButton.textContent=orbit.enabled ? "Chase view" : "Arena view";
+    cameraButton.textContent = orbit.enabled ? "Chase view" : "Arena view";
     cameraButton.blur();
   });
-  const audio=engineAudio(document.querySelector<HTMLButtonElement>("#sound")!);
-  const readInput=controls(audio.unlock);
-  const hud=document.querySelector<HTMLElement>("#speed")!;
-  const gear=document.querySelector<HTMLElement>("#gear")!;
-  const dt=1/physics.hz;
-  let last=performance.now(), accumulator=0;
-  const previous=new THREE.Vector3().copy(drive.body.translation());
-  const rotation=new THREE.Quaternion().copy(drive.body.rotation());
-  const direction=new THREE.Vector3(0,0,1), desired=new THREE.Vector3(), target=new THREE.Vector3();
-  camera.position.copy(previous).add(new THREE.Vector3(0,physics.camera.height,-physics.camera.distance));
+  const audio = engineAudio(document.querySelector<HTMLButtonElement>("#sound")!);
+  const readInput = controls(audio.unlock);
+  const hud = document.querySelector<HTMLElement>("#speed")!;
+  const gear = document.querySelector<HTMLElement>("#gear")!;
+  const dt = 1 / physics.hz;
+  let last = performance.now(),
+    accumulator = 0;
+  const previous = new THREE.Vector3().copy(drive.body.translation());
+  const rotation = new THREE.Quaternion().copy(drive.body.rotation());
+  const direction = new THREE.Vector3(0, 0, 1),
+    desired = new THREE.Vector3(),
+    target = new THREE.Vector3();
+  camera.position
+    .copy(previous)
+    .add(new THREE.Vector3(0, physics.camera.height, -physics.camera.distance));
   function resize() {
-    renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);
-    camera.aspect=canvas.clientWidth/canvas.clientHeight;
+    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    camera.aspect = canvas.clientWidth / canvas.clientHeight;
     camera.updateProjectionMatrix();
   }
-  window.addEventListener("resize",resize);
+  window.addEventListener("resize", resize);
   resize();
-  document.addEventListener("visibilitychange", () => { last=performance.now(); accumulator=0; });
-  const newRotation=new THREE.Quaternion();
+  document.addEventListener("visibilitychange", () => {
+    last = performance.now();
+    accumulator = 0;
+  });
+  const newRotation = new THREE.Quaternion();
   renderer.setAnimationLoop((now: number) => {
-    const elapsed=Math.max(0,Math.min((now-last)/1000,physics.maxCatchupSteps*dt));
-    last=now;
-    accumulator+=elapsed;
-    const input=orbit.enabled ? neutral : readInput();
-    while (accumulator>=dt) {
+    const elapsed = Math.max(0, Math.min((now - last) / 1000, physics.maxCatchupSteps * dt));
+    last = now;
+    accumulator += elapsed;
+    const input = orbit.enabled ? neutral : readInput();
+    while (accumulator >= dt) {
       previous.copy(drive.body.translation());
       rotation.copy(drive.body.rotation());
       drive.step(input);
-      accumulator-=dt;
+      accumulator -= dt;
     }
-    model.body.position.copy(previous).lerp(drive.body.translation(),accumulator/dt);
-    model.body.quaternion.copy(rotation).slerp(newRotation.copy(drive.body.rotation()),accumulator/dt);
-    model.wheels.forEach((wheel,i) => {
-      wheel.position.y=anchors[i].y-(drive.wheels.wheelSuspensionLength(i) ?? car.springLength);
-      wheel.rotation.order="YXZ";
-      wheel.rotation.y=drive.wheels.wheelSteering(i) ?? 0;
-      wheel.rotation.x=drive.wheels.wheelRotation(i) ?? 0;
+    model.body.position.copy(previous).lerp(drive.body.translation(), accumulator / dt);
+    model.body.quaternion
+      .copy(rotation)
+      .slerp(newRotation.copy(drive.body.rotation()), accumulator / dt);
+    model.wheels.forEach((wheel, i) => {
+      wheel.position.y = anchors[i].y - (drive.wheels.wheelSuspensionLength(i) ?? car.springLength);
+      wheel.rotation.order = "YXZ";
+      wheel.rotation.y = drive.wheels.wheelSteering(i) ?? 0;
+      wheel.rotation.x = drive.wheels.wheelRotation(i) ?? 0;
     });
     if (!orbit.enabled) {
-      direction.set(0,0,1).applyQuaternion(model.body.quaternion);
-      direction.y=0; direction.normalize();
-      desired.copy(model.body.position).addScaledVector(direction,-physics.camera.distance);
-      desired.y+=physics.camera.height;
-      camera.position.lerp(desired,1-Math.exp(-physics.camera.response*elapsed));
-      target.copy(model.body.position).addScaledVector(direction,physics.camera.lookAhead);
-      target.y+=0.5; camera.lookAt(target);
-      camera.fov=physics.camera.fov+(physics.camera.fastFov-physics.camera.fov)*Math.min(1,Math.abs(drive.speed)*3.6/car.topSpeedKph);
+      direction.set(0, 0, 1).applyQuaternion(model.body.quaternion);
+      direction.y = 0;
+      direction.normalize();
+      desired.copy(model.body.position).addScaledVector(direction, -physics.camera.distance);
+      desired.y += physics.camera.height;
+      camera.position.lerp(desired, 1 - Math.exp(-physics.camera.response * elapsed));
+      target.copy(model.body.position).addScaledVector(direction, physics.camera.lookAhead);
+      target.y += 0.5;
+      camera.lookAt(target);
+      camera.fov =
+        physics.camera.fov +
+        (physics.camera.fastFov - physics.camera.fov) *
+          Math.min(1, (Math.abs(drive.speed) * 3.6) / car.topSpeedKph);
       camera.updateProjectionMatrix();
     }
-    hud.textContent=String(Math.round(Math.abs(drive.speed)*3.6));
-    gear.textContent=drive.speed < -physics.directionThreshold ? "R" : String(drive.gear+1);
-    audio.update(drive.rpm,Math.max(input.gas,input.brake));
-    renderer.render(scene,camera);
-    canvas.dataset.rendered="true";
+    hud.textContent = String(Math.round(Math.abs(drive.speed) * 3.6));
+    gear.textContent = drive.speed < -physics.directionThreshold ? "R" : String(drive.gear + 1);
+    audio.update(drive.rpm, Math.max(input.gas, input.brake));
+    renderer.render(scene, camera);
+    canvas.dataset.rendered = "true";
   });
 }
