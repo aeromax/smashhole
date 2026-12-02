@@ -1,0 +1,131 @@
+import RAPIER from "@dimforge/rapier3d-compat";
+import { car, physics as p, config } from "@smashhole/shared";
+import { Quaternion, Vector3 } from "three";
+
+export interface Input { gas: number; brake: number; steer: number; handbrake: boolean; reset: boolean }
+export const neutral: Input = { gas: 0, brake: 0, steer: 0, handbrake: false, reset: false };
+export const anchors = [1,-1].flatMap(end => [1,-1].map(side =>
+  new Vector3(side * car.halfTrack, car.anchorHeight, end * car.wheelbase / 2)));
+const { width, run, rise, startZ } = p.ramp;
+export const rampVertices = new Float32Array([-width/2,0,startZ,width/2,0,startZ,-width/2,0,startZ+run,width/2,0,startZ+run,-width/2,rise,startZ+run,width/2,rise,startZ+run]);
+export const rampIndices = [0,4,1,1,4,5,2,3,4,4,3,5,0,2,4,1,5,3,0,1,2,1,3,2];
+
+export function wallSegment(i: number) {
+  const { length, width, barriers } = config.arena;
+  const point = (j: number) => new Vector3(length/2*Math.cos(j*2*Math.PI/barriers),0.8,width/2*Math.sin(j*2*Math.PI/barriers));
+  const a = point(i), b = point(i+1);
+  return { position: a.clone().lerp(b,0.5), yaw: -Math.atan2(b.z-a.z,b.x-a.x), length: a.distanceTo(b)*0.99 };
+}
+
+function torque(rpm: number) {
+  const curve = car.torqueCurve;
+  for (let i=1; i<curve.length; i++) {
+    const [r1,t1] = curve[i];
+    if (rpm <= r1) {
+      const [r0,t0] = curve[i-1];
+      return t0 + (t1-t0)*Math.max(0,(rpm-r0)/(r1-r0));
+    }
+  }
+  return curve[curve.length-1][1];
+}
+
+export class Drive {
+  readonly world = new RAPIER.World({ x:0,y:-p.gravity,z:0 });
+  readonly body;
+  readonly wheels;
+  speed = 0;
+  gear = 0;
+  rpm = car.torqueCurve[0][0];
+  grounded = 0;
+  steer = 0;
+  private held = 0;
+  private cooldown = 0;
+  private forward = new Vector3();
+  private up = new Vector3();
+  private rotation = new Quaternion();
+
+  constructor() {
+    const w = this.world;
+    w.timestep = 1/p.hz;
+    const arena = w.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+    w.createCollider(RAPIER.ColliderDesc.cuboid(config.arena.length,1,config.arena.width).setTranslation(0,-1,0),arena);
+    for (let i=0;i<config.arena.barriers;i++) {
+      const s = wallSegment(i);
+      const rotation = { x:0,y:Math.sin(s.yaw/2),z:0,w:Math.cos(s.yaw/2) };
+      w.createCollider(RAPIER.ColliderDesc.cuboid(s.length/2,0.8,0.5).setTranslation(s.position.x,0.8,s.position.z).setRotation(rotation),arena);
+    }
+    const ramp = RAPIER.ColliderDesc.convexHull(rampVertices);
+    if (!ramp) throw new Error("Invalid ramp geometry");
+    w.createCollider(ramp,arena);
+    const body = this.body = w.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
+      .setTranslation(...p.spawn).setLinearDamping(p.drag).setAngularDamping(p.angularDamping).setCcdEnabled(true).setCanSleep(false));
+    // Underbody, engine bay, trunk and roof share a single center of mass.
+    for (const [halfWidth,halfHeight,halfLength,y,z] of [
+      [0.89,0.22,1.15,0,0], [0.82,0.19,0.51,0,1.64],
+      [0.82,0.19,0.51,0,-1.64], [0.75,0.29,0.84,0.48,-0.26]
+    ]) {
+      w.createCollider(RAPIER.ColliderDesc.cuboid(halfWidth,halfHeight,halfLength).setTranslation(0,y,z).setDensity(0),body);
+    }
+    body.setAdditionalMassProperties(car.mass, new Vector3(...car.centerOfMass), new Vector3(...car.inertia), new Quaternion(), true);
+    body.recomputeMassPropertiesFromColliders();
+    const wheels = this.wheels = w.createVehicleController(body);
+    wheels.indexUpAxis = 1;
+    wheels.setIndexForwardAxis = 2;
+    anchors.forEach((anchor,i) => {
+      wheels.addWheel(anchor,{x:0,y:-1,z:0},{x:-1,y:0,z:0},car.springLength,car.wheelRadius);
+      wheels.setWheelSuspensionStiffness(i,car.springStiffness);
+      wheels.setWheelSuspensionCompression(i,car.compression);
+      wheels.setWheelSuspensionRelaxation(i,car.relaxation);
+      wheels.setWheelFrictionSlip(i,car.grip);
+    });
+  }
+
+  step(input: Input) {
+    const dt = this.world.timestep;
+    const q = this.rotation.copy(this.body.rotation());
+    const forward = this.forward.set(0,0,1).applyQuaternion(q);
+    const up = this.up.set(0,1,0).applyQuaternion(q);
+    const vel = this.body.linvel();
+    this.speed = forward.dot(vel);
+    const abs = Math.abs(this.speed);
+    const reverse = input.brake > 0 && this.speed <= p.directionThreshold;
+    const braking = (input.brake > 0 && !reverse) || (input.gas > 0 && this.speed < -p.directionThreshold);
+    const throttle = braking ? 0 : reverse ? -input.brake : input.gas;
+    const wheelRpm = abs*60/(2*Math.PI*car.wheelRadius);
+    const engineRpm = () => Math.max(car.torqueCurve[0][0],wheelRpm*car.gearRatios[this.gear]*car.finalDrive);
+    if (reverse) this.gear=0;
+    else if (engineRpm()>car.shiftUp && this.gear<car.gearRatios.length-1) this.gear++;
+    else if (engineRpm()<car.shiftDown && this.gear>0) this.gear--;
+    this.rpm = engineRpm();
+    const limit = reverse ? car.reverseSpeedKph : car.topSpeedKph;
+    const force = abs*3.6 >= limit ? 0 : throttle*torque(this.rpm)*car.gearRatios[this.gear]*car.finalDrive/car.wheelRadius;
+    this.steer += (input.steer*p.steerAngle/(1+abs*p.steerFalloff)-this.steer)*(1-Math.exp(-p.steerResponse*dt));
+    for (let i=0;i<anchors.length;i++) {
+      const front = i<2;
+      const driven = car.drivetrain==="AWD" || (front ? car.drivetrain==="FWD" : car.drivetrain==="RWD");
+      this.wheels.setWheelEngineForce(i,driven ? force/(car.drivetrain==="AWD"?4:2) : 0);
+      this.wheels.setWheelBrake(i,braking ? p.brakeImpulse*Math.max(input.gas,input.brake) : !front && input.handbrake ? p.handbrakeImpulse : 0);
+      this.wheels.setWheelSteering(i,front ? this.steer : 0);
+      this.wheels.setWheelFrictionSlip(i,!front && input.handbrake ? car.handbrakeGrip : car.grip);
+    }
+    this.wheels.updateVehicle(dt);
+    this.grounded = anchors.filter((_,i) => this.wheels.wheelIsInContact(i)).length;
+    const localTorque = this.grounded
+      ? new Vector3(0,0,forward.x*up.z-forward.z*up.x).multiplyScalar(-p.antiRoll)
+      : new Vector3(input.brake-input.gas,0,-input.steer).multiplyScalar(p.airTorque);
+    this.body.applyTorqueImpulse(localTorque.applyQuaternion(q).multiplyScalar(dt),true);
+    this.cooldown=Math.max(0,this.cooldown-dt);
+    this.held=input.reset && (up.y<0 || Math.hypot(vel.x,vel.y,vel.z)<p.resetSpeed) && !this.cooldown ? this.held+dt : 0;
+    if (this.held>=p.resetHold) {
+      const pos=this.body.translation(), yaw=Math.atan2(forward.x,forward.z);
+      const fraction=Math.max(0,Math.min(1,(pos.z-startZ)/run));
+      const floor=Math.abs(pos.x)<=width/2 && pos.z<=startZ+run ? rise*fraction : 0;
+      this.body.setRotation({ x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2) },true);
+      this.body.setTranslation({ x:pos.x,y:Math.max(pos.y,floor+p.spawn[1]),z:pos.z },true);
+      this.body.setLinvel({x:0,y:0,z:0},true);
+      this.body.setAngvel({x:0,y:0,z:0},true);
+      this.gear=0; this.held=0; this.cooldown=p.resetCooldown;
+    }
+    this.world.step();
+  }
+}

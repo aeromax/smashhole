@@ -1,6 +1,6 @@
 {
   "name": "@smashhole/client", "private": true, "type": "module",
   "scripts": { "dev": "vite", "build": "vite build" },
-  "dependencies": { "@smashhole/shared": "workspace:*", "@colyseus/sdk": "^0.17.0", "three": "^0.183.0" },
+  "dependencies": { "@smashhole/shared": "workspace:*", "@dimforge/rapier3d-compat": "latest", "@colyseus/sdk": "^0.17.0", "three": "^0.183.0" },
   "devDependencies": { "vite": "^8.0.0", "@types/three": "^0.183.0" }
 }

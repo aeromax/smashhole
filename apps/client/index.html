@@ -3,6 +3,8 @@
 <body><main><canvas aria-label="Interactive 3D derby arena"></canvas>
 <header><b id="game"></b><span id="status" role="status">Connecting…</span></header>
 <section><div id="event"></div><h1>Loading arena…</h1></section>
-<footer>Drag to orbit <i>/</i> Scroll to zoom</footer>
+<aside aria-label="Dashboard"><strong id="speed">0</strong> km/h <span>Gear <b id="gear">1</b></span></aside>
+<footer>W/S drive &amp; brake <i>/</i> A/D steer <i>/</i> Space handbrake <i>/</i> Hold R to right car</footer>
+<nav aria-label="Driving settings"><button id="view">Arena view</button><button id="sound" aria-pressed="true">Sound on</button></nav>
 <p id="error" role="alert" hidden></p>
 </main><script type="module" src="/src/main.ts"></script></body></html>

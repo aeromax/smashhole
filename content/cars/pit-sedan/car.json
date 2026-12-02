@@ -1,0 +1,9 @@
+{
+  "mass": 1250, "centerOfMass": [0,-0.13,0.04], "inertia": [1900,2150,630],
+  "wheelRadius": 0.36, "halfTrack": 0.88, "wheelbase": 2.75, "anchorHeight": -0.03,
+  "springLength": 0.34, "springStiffness": 42, "compression": 4.4, "relaxation": 5.2,
+  "grip": 2.6, "handbrakeGrip": 0.85, "drivetrain": "FWD",
+  "gearRatios": [3.6,2.25,1.57,1.14,0.90], "finalDrive": 4.1,
+  "torqueCurve": [[900,190],[2600,245],[4400,265],[6000,210]],
+  "shiftUp": 5400, "shiftDown": 2150, "topSpeedKph": 150, "reverseSpeedKph": 25
+}

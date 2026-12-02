@@ -13,3 +13,4 @@ export const configSchema = z.object({
   })
 });
 export const config = configSchema.parse(rawConfig);
+export { car, physics } from "./driving";

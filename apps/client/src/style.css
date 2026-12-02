@@ -11,3 +11,11 @@ section { bottom: 68px; pointer-events: none; text-shadow: 0 2px 16px #261d19 }
 h1 { margin: 0; font: italic 1000 clamp(52px,8vw,128px)/.96 Arial,sans-serif; text-transform: uppercase; letter-spacing: -.08em }
 footer { bottom: 22px } i { color: #e4fa56 }
 #error { top: 20%; padding: 12px; background: #292527 }
+aside, nav { position: fixed; right: 4vw; color: #f8f1d8; font: 600 13px/1.3 monospace }
+aside { bottom: 64px; padding: 7px 16px; background: #171814ed }
+aside strong { font: italic 800 48px/1 Arial,sans-serif } aside span { display:block; color:#e4fa56 }
+nav { bottom: 22px; display:flex; gap:6px }
+button { background:#20221f; border:1px solid #b0ac98; color:inherit; padding:6px 10px; cursor:pointer }
+button:focus-visible { outline:2px solid #e4fa56 }
+h1 { font-size:clamp(32px,4vw,68px) }
+@media (max-width: 860px) { footer { max-width:55vw; font-size:10px } section { bottom:90px } }

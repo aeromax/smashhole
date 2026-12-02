@@ -8,12 +8,12 @@ document.querySelector("#game")!.textContent = config.names.game;
 document.querySelector("#event")!.textContent = config.names.event;
 document.querySelector("h1")!.textContent = config.names.arena;
 try {
-  showArena(document.querySelector("canvas")!);
+  await showArena(document.querySelector("canvas")!);
 } catch (error) {
   console.error(error);
   const message = document.querySelector<HTMLElement>("#error")!;
   message.hidden = false;
-  message.textContent = "The arena needs WebGL 2. Enable hardware acceleration and reload.";
+  message.textContent = "Could not start the driving scene. Check WebGL 2 and reload.";
 }
 
 const status = document.querySelector<HTMLElement>("#status")!;

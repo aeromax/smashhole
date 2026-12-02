@@ -14,3 +14,9 @@ Ctrl-C stops Vite and Colyseus. Use `pnpm dev:down` to stop the LiveKit dev cont
 For the arena and room server alone, use `pnpm dev:web` and open the URL above.
 Run `pnpm lint`, `pnpm test`, and `pnpm build` for static checks, config tests, and the production client build.
 Run `pnpm exec playwright install chromium` and `pnpm test:browser` to exercise the rendered scene and real server together.
+
+## Drive The Pit
+
+The driving build starts in the sedan with a ramp straight ahead. Use W/S to accelerate and brake, A/D to steer, and Space for the handbrake. Keep holding S after stopping to reverse. Hold R for two seconds while stopped or overturned to right the car in place. Reset has a five-second cooldown.
+
+On a standard controller, use RT/LT, the left stick, A for the handbrake and hold Y for reset. Click the scene once for engine audio if your browser requires it. “Arena view” switches to the orbit camera, and “Chase view” returns control to the driver. Each browser drives its own practice car at this milestone.

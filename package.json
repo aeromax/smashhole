@@ -11,7 +11,7 @@
     "dev:web": "concurrently --kill-others --names room,client \"pnpm --filter @smashhole/server dev\" \"pnpm --filter @smashhole/client dev\"",
     "dev:down": "docker compose -f infra/compose.dev.yml down",
     "lint": "biome lint . && tsc --noEmit",
-    "test": "vitest run packages",
+    "test": "vitest run packages apps/client/src",
     "test:browser": "playwright test",
     "build": "pnpm --filter @smashhole/client build"
   },
