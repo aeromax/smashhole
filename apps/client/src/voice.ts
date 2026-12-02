@@ -2,6 +2,7 @@ import { Room, RoomEvent, Track } from "livekit-client";
 import { voiceConfig } from "@smashhole/shared";
 import type { GameAudio } from "./audio";
 import type { Session } from "./room";
+import { activeGamepad } from "./controls";
 import { IncomingVoice, measureVoice, radioClick, type VoicePosition } from "./voice-mix";
 
 interface OutgoingVoice {
@@ -299,9 +300,10 @@ export class VoiceChat {
       !!me &&
       this.session.connected &&
       !document.hidden;
-    const radio = ready && this.keys.has("KeyT");
-    const nearby =
-      ready && !!me?.alive && !radio && (this.mode.value === "ptt" ? this.keys.has("KeyV") : speaking);
+    const pad = ready ? activeGamepad() : undefined;
+    const radio = ready && (this.keys.has("KeyT") || !!pad?.buttons[8]?.pressed);
+    const push = this.keys.has("KeyV") || !!pad?.buttons[4]?.pressed;
+    const nearby = ready && !!me?.alive && !radio && (this.mode.value === "ptt" ? push : speaking);
     if (this.proximity && !nearby) this.proximity.gate.gain.value = 0;
     if (this.radio && !radio) this.radio.gate.gain.value = 0;
     if (this.proximity && nearby) this.proximity.gate.gain.value = 1;
