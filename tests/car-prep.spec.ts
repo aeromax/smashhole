@@ -61,11 +61,11 @@ test("an admin can prepare a model, drive it, and publish it to the practice gar
 });
 
 
-test("Juggernaut replaces the selected race cars with a truck and a shitbox", async ({ browser }) => {
+test("Juggernaut replaces the selected race cars with a truck and a shitbox", async ({ browser, baseURL }) => {
   test.setTimeout(65_000);
   const [host, guest] = await Promise.all([browser.newPage(), browser.newPage()]);
   try {
-    await host.goto("/");
+    await host.goto(baseURL ?? "http://127.0.0.1:5173");
     await host.getByRole("button", { name: "Multiplayer" }).click();
     await host.getByLabel("Driver name").fill("Host");
     await host.getByLabel("Server password").fill("playwright-room-fixture");
