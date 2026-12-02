@@ -7,6 +7,8 @@ import { car, physics } from "@smashhole/shared";
 import { Drive, anchors, rampVertices, rampIndices, wallSegment, neutral } from "./drive";
 import { controls } from "./controls";
 import { engineAudio } from "./engine";
+import { crashEffects } from "./crash-effects";
+import { damageConfig, damageCar } from "@smashhole/shared";
 import { sedan } from "./sedan";
 
 export async function showArena(canvas: HTMLCanvasElement) {
@@ -119,6 +121,25 @@ export async function showArena(canvas: HTMLCanvasElement) {
     cameraButton.blur();
   });
   const audio = engineAudio(document.querySelector<HTMLButtonElement>("#sound")!);
+  const effects = crashEffects(scene, drive, model, audio.effect);
+  const integrity = document.querySelector<HTMLElement>("#integrity")!;
+  const engineStatus = document.querySelector<HTMLElement>("#engine-status")!;
+  const restart = document.querySelector<HTMLButtonElement>("#restart")!;
+  restart.addEventListener("click", () => location.reload());
+  drive.onImpact = (hit, changes) => {
+    effects.impact(hit, changes);
+    const remaining = damageCar.parts.reduce(
+      (total, part) => total + (drive.damage.health.get(part.id) ?? 0),
+      0,
+    );
+    const initial = damageCar.parts.reduce((total, part) => total + damageConfig.health[part.kind], 0);
+    integrity.textContent = String(Math.round((100 * remaining) / initial));
+  };
+  drive.onScrape = effects.scrape;
+  drive.onWreck = () => {
+    effects.wreck();
+    restart.hidden = false;
+  };
   const readInput = controls(audio.unlock);
   const hud = document.querySelector<HTMLElement>("#speed")!;
   const gear = document.querySelector<HTMLElement>("#gear")!;
@@ -149,7 +170,7 @@ export async function showArena(canvas: HTMLCanvasElement) {
     const elapsed = Math.max(0, Math.min((now - last) / 1000, physics.maxCatchupSteps * dt));
     last = now;
     accumulator += elapsed;
-    const input = orbit.enabled ? neutral : readInput();
+    const input = drive.damage.wrecked || orbit.enabled ? neutral : readInput();
     while (accumulator >= dt) {
       previous.copy(drive.body.translation());
       rotation.copy(drive.body.rotation());
@@ -161,6 +182,10 @@ export async function showArena(canvas: HTMLCanvasElement) {
       .copy(rotation)
       .slerp(newRotation.copy(drive.body.rotation()), accumulator / dt);
     model.wheels.forEach((wheel, i) => {
+      if (wheel.parent !== model.body) return;
+      wheel.rotation.z =
+        (1 - (drive.damage.health.get(wheel.name) ?? 0) / damageConfig.health.wheel) *
+        (i % 2 === 0 ? 0.18 : -0.18);
       wheel.position.y = anchors[i].y - (drive.wheels.wheelSuspensionLength(i) ?? car.springLength);
       wheel.rotation.order = "YXZ";
       wheel.rotation.y = drive.wheels.wheelSteering(i) ?? 0;
@@ -184,7 +209,17 @@ export async function showArena(canvas: HTMLCanvasElement) {
     }
     hud.textContent = String(Math.round(Math.abs(drive.speed) * 3.6));
     gear.textContent = drive.speed < -physics.directionThreshold ? "R" : String(drive.gear + 1);
-    audio.update(drive.rpm, Math.max(input.gas, input.brake));
+    const shake = effects.update(elapsed);
+    if (shake && !orbit.enabled) camera.position.y += (Math.random() - 0.5) * shake * 0.45;
+    engineStatus.textContent = drive.damage.wrecked
+      ? "Wrecked"
+      : drive.damage.fuse !== null
+        ? "Engine fuse · " + Math.ceil(drive.damage.fuse) + "s"
+        : "Engine " + Math.ceil((100 * drive.damage.engine) / damageConfig.health.engine) + "%";
+    audio.update(
+      drive.damage.engine <= 0 || drive.damage.wrecked ? 0 : drive.rpm,
+      Math.max(input.gas, input.brake),
+    );
     renderer.render(scene, camera);
     canvas.dataset.rendered = "true";
   });

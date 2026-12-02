@@ -1,3 +1,6 @@
+import { Damage, type Impact, type Vec } from "@smashhole/damage";
+import { Contacts } from "./contacts";
+import { damageConfig } from "@smashhole/shared";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { car, physics as p, config } from "@smashhole/shared";
 import { Quaternion, Vector3 } from "three";
@@ -66,6 +69,11 @@ function torque(rpm: number) {
 }
 
 export class Drive {
+  readonly damage = new Damage();
+  readonly contacts = new Contacts();
+  onImpact?: (hit: Impact, changes: ReturnType<Damage["apply"]>) => void;
+  onScrape?: (point: Vec) => void;
+  onWreck?: () => void;
   readonly world = new RAPIER.World({ x: 0, y: -p.gravity, z: 0 });
   readonly body;
   readonly wheels;
@@ -120,7 +128,9 @@ export class Drive {
       w.createCollider(
         RAPIER.ColliderDesc.cuboid(halfWidth, halfHeight, halfLength)
           .setTranslation(0, y, z)
-          .setDensity(0),
+          .setDensity(0)
+          .setCollisionGroups(0x00040005)
+          .setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS),
         body,
       );
     }
@@ -180,9 +190,21 @@ export class Drive {
       (1 - Math.exp(-p.steerResponse * dt));
     for (let i = 0; i < anchors.length; i++) {
       const front = i < 2;
+      const wheelId = "wheel_" + (front ? "front" : "rear") + "_" + (i % 2 === 0 ? "left" : "right");
+      const health = (this.damage.health.get(wheelId) ?? 0) / damageConfig.health.wheel;
+      if (health === 0) {
+        this.wheels.setWheelEngineForce(i, 0);
+        this.wheels.setWheelFrictionSlip(i, 0);
+        this.wheels.setWheelBrake(i, 0);
+        this.wheels.setWheelMaxSuspensionForce(i, 0);
+        continue;
+      }
       const driven =
         car.drivetrain === "AWD" || (front ? car.drivetrain === "FWD" : car.drivetrain === "RWD");
-      this.wheels.setWheelEngineForce(i, driven ? force / (car.drivetrain === "AWD" ? 4 : 2) : 0);
+      this.wheels.setWheelEngineForce(
+        i,
+        driven ? (force * this.damage.power) / (car.drivetrain === "AWD" ? 4 : 2) : 0,
+      );
       this.wheels.setWheelBrake(
         i,
         braking
@@ -191,10 +213,13 @@ export class Drive {
             ? p.handbrakeImpulse
             : 0,
       );
-      this.wheels.setWheelSteering(i, front ? this.steer : 0);
+      this.wheels.setWheelSteering(
+        i,
+        front ? this.steer + (1 - health) * (i % 2 === 0 ? 0.08 : -0.08) : 0,
+      );
       this.wheels.setWheelFrictionSlip(i, !front && input.handbrake ? car.handbrakeGrip : car.grip);
     }
-    this.wheels.updateVehicle(dt);
+    this.wheels.updateVehicle(dt, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC);
     this.grounded = anchors.filter((_, i) => this.wheels.wheelIsInContact(i)).length;
     const localTorque = this.grounded
       ? new Vector3(0, 0, forward.x * up.z - forward.z * up.x).multiplyScalar(-p.antiRoll)
@@ -218,6 +243,13 @@ export class Drive {
       this.held = 0;
       this.cooldown = p.resetCooldown;
     }
-    this.world.step();
+    this.world.step(this.contacts.queue);
+    const contact = this.contacts.read(this.world, this.body, abs);
+    if (contact.hit) {
+      const changes = this.damage.apply(contact.hit);
+      this.onImpact?.(contact.hit, changes);
+    }
+    if (contact.scrape) this.onScrape?.(contact.scrape);
+    if (this.damage.tick(dt)) this.onWreck?.();
   }
 }

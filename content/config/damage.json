@@ -1,0 +1,9 @@
+{
+  "minImpulse": 950, "impulseScale": 0.0037, "maxHit": 60, "contactInterval": 0.12,
+  "scrapeImpulse": 28, "scrapeSpeed": 2, "scrapeInterval": 0.13,
+  "baseRadius": 0.26, "depthPerPoint": 0.011, "transferRadius": 2.05, "minTransfer": 0.18,
+  "health": {"body":100,"panel":60,"glass":20,"wheel":80,"light":10,"engine":100},
+  "powerThreshold": 0.7, "smokeThreshold": 0.5, "fireThreshold": 0.2, "wreckBodyFraction": 0.15,
+  "engineTransfer": 0.65, "fuseSeconds": 3, "ejectImpulse": 26000, "debrisSeconds": 20,
+  "shakeSeconds": 0.4, "smokeInterval": 0.1, "particleLimit": 360
+}

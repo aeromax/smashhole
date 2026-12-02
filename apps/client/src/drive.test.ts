@@ -51,3 +51,58 @@ test("holding reset rights an overturned car in place", () => {
     Math.hypot(sim.body.translation().x - start.x, sim.body.translation().z - start.z),
   ).toBeLessThan(1);
 });
+
+test("a 50 km/h head-on wall strike damages the nose and repeated collisions detach parts", () => {
+  spawn();
+  const strike = () => {
+    sim.body.setTranslation({ x: 0, y: 0.65, z: 32 }, true);
+    sim.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+    sim.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    sim.body.setLinvel({ x: 0, y: 0, z: 50 / 3.6 }, true);
+    run(0.65);
+  };
+  strike();
+  expect(sim.damage.health.get("body_front")).toBeLessThan(100);
+  expect(sim.damage.health.get("hood")).toBeGreaterThan(0);
+  for (let i = 0; i < 6; i++) strike();
+  expect(sim.damage.health.get("hood")).toBe(0);
+  expect(
+    Math.min(sim.damage.health.get("wheel_front_left")!, sim.damage.health.get("wheel_front_right")!),
+  ).toBe(0);
+  expect(sim.damage.engine).toBe(0);
+  run(3);
+  expect(sim.damage.wrecked).toBe(true);
+});
+
+test("collision events change visible vertices, release debris and eject a jointed driver", async () => {
+  const { Scene } = await import("three"),
+    { sedan } = await import("./sedan"),
+    { crashEffects } = await import("./crash-effects");
+  spawn();
+  const scene = new Scene(),
+    model = sedan();
+  scene.add(model.body);
+  const hood = model.parts.get("hood")!;
+  const before = hood.geometry.attributes.position.array.slice();
+  const sounds: string[] = [];
+  const fx = crashEffects(scene, sim, model, (_strength, kind) => sounds.push(kind));
+  sim.onImpact = fx.impact;
+  sim.onWreck = fx.wreck;
+  for (let i = 0; i < 7; i++) {
+    sim.body.setTranslation({ x: 0, y: 0.65, z: 32 }, true);
+    sim.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+    sim.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    sim.body.setLinvel({ x: 0, y: 0, z: 50 / 3.6 }, true);
+    run(0.65);
+    if (i === 0) {
+      expect(hood.parent).toBe(model.body);
+      expect(hood.geometry.attributes.position.array).not.toEqual(before);
+    }
+  }
+  run(3);
+  expect(hood.parent).toBe(scene);
+  expect(sim.world.impulseJoints.len()).toBe(5);
+  expect(sounds.filter((kind) => kind === "boom")).toHaveLength(1);
+  fx.update(21);
+  expect(hood.parent).toBeNull();
+});

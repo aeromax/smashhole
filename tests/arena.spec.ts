@@ -37,3 +37,16 @@ test("a standard gamepad trigger accelerates the sedan", async ({ page }) => {
     .poll(async () => Number(await page.locator("#speed").textContent()), { timeout: 15000 })
     .toBeGreaterThan(8);
 });
+
+test("driving into the far barrier leaves persistent body damage", async ({ page }) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 640, height: 400 });
+  await page.goto("/");
+  await expect(page.locator("canvas")).toHaveAttribute("data-rendered", "true");
+  await page.keyboard.down("w");
+  await expect
+    .poll(async () => Number(await page.locator("#integrity").textContent()), { timeout: 60000 })
+    .toBeLessThan(99);
+  await page.keyboard.up("w");
+  await expect(page.locator("#engine-status")).not.toHaveText("Engine 100%");
+});

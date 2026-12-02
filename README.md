@@ -20,3 +20,9 @@ Run `pnpm exec playwright install chromium` and `pnpm test:browser` to exercise 
 The driving build starts in the sedan with a ramp straight ahead. Use W/S to accelerate and brake, A/D to steer, and Space for the handbrake. Keep holding S after stopping to reverse. Hold R for two seconds while stopped or overturned to right the car in place. Reset has a five-second cooldown.
 
 On a standard controller, use RT/LT, the left stick, A for the handbrake and hold Y for reset. Click the scene once for engine audio if your browser requires it. “Arena view” switches to the orbit camera, and “Chase view” returns control to the driver. Each browser drives its own practice car at this milestone.
+
+## Crash damage
+
+Build speed and hit the concrete nose-first. A frontal hit creases the hood. Repeated hits shed panels and wheels, shatter glass and reduce engine power. Watch the engine percentage for smoke and fire. At zero engine health, the fuse runs for three seconds before the wreck explodes. Use **New car** for another practice run. Righting the sedan with R keeps its damage.
+
+Tune part bounds and crush limits in `content/cars/pit-sedan/car.json`. Impact sensitivity, part health, engine thresholds and fuse timing live in `content/config/damage.json`.
