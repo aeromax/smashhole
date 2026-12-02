@@ -9,4 +9,4 @@ const page = `<!doctype html><html lang="en"><meta charset="utf-8">
 createServer((req, res) => {
   if (req.url === "/healthz") return res.writeHead(200, { "content-type": "text/plain" }).end("ok");
   res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(page);
-}).listen(Number(process.env.PORT) || 3000, "0.0.0.0");
+}).listen(Number(process.env.PORT) || 3000); // no host: dual-stack, so Coolify's `wget localhost` (::1) reaches it
