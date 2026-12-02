@@ -9,8 +9,7 @@ jobs:
         with:
           node-version: 24
       - uses: pnpm/action-setup@v4
-      - run: pnpm install --no-frozen-lockfile
-      - run: git diff pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
       - run: pnpm lint && pnpm test && pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:browser
