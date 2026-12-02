@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { TokenVerifier, TrackSource } from "livekit-server-sdk";
+import { TokenVerifier } from "livekit-server-sdk";
 import { VoiceTickets } from "./voice";
 
 test("voice credentials bind the authenticated player to audio in one room", async () => {
@@ -20,7 +20,7 @@ test("voice credentials bind the authenticated player to audio in one room", asy
     expect(claims.video).toMatchObject({
       room: "ROOM-A",
       roomJoin: true,
-      canPublishSources: [TrackSource.MICROPHONE],
+      canPublishSources: ["microphone"],
       canPublishData: false,
     });
     tickets.revoke(ticket);
