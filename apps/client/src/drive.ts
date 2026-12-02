@@ -69,6 +69,13 @@ function torque(rpm: number) {
 }
 
 export class Drive {
+  claimHit?: (target: string, impulse: number) => void;
+  private arena;
+  private plate?: RAPIER.Collider;
+  private plateRadius = 0;
+  speedMultiplier = 1;
+  allowFlip = true;
+  private massMultiplier = 0;
   proposeHit?: (hit: Impact, attacker: string) => void;
   damage = new Damage();
   readonly contacts = new Contacts();
@@ -93,6 +100,7 @@ export class Drive {
     const w = this.world;
     w.timestep = 1 / p.hz;
     const arena = w.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+    this.arena = arena;
     w.createCollider(
       RAPIER.ColliderDesc.cuboid(config.arena.length, 1, config.arena.width).setTranslation(0, -1, 0),
       arena,
@@ -135,14 +143,7 @@ export class Drive {
         body,
       );
     }
-    body.setAdditionalMassProperties(
-      car.mass,
-      new Vector3(...car.centerOfMass),
-      new Vector3(...car.inertia),
-      new Quaternion(),
-      true,
-    );
-    body.recomputeMassPropertiesFromColliders();
+    this.configureMass(1);
     const wheels = w.createVehicleController(body);
     this.wheels = wheels;
     wheels.indexUpAxis = 1;
@@ -160,6 +161,29 @@ export class Drive {
       wheels.setWheelSuspensionRelaxation(i, car.relaxation);
       wheels.setWheelFrictionSlip(i, car.grip);
     });
+  }
+
+  configureMass(multiplier: number) {
+    if (this.massMultiplier === multiplier) return;
+    this.massMultiplier = multiplier;
+    this.body.setAdditionalMassProperties(
+      car.mass * multiplier,
+      new Vector3(...car.centerOfMass),
+      new Vector3(...car.inertia).multiplyScalar(multiplier),
+      new Quaternion(),
+      true,
+    );
+    this.body.recomputeMassPropertiesFromColliders();
+  }
+
+  usePlate(radius: number) {
+    if (radius === this.plateRadius) return;
+    this.plateRadius = radius;
+    this.arena.setEnabled(radius === 0);
+    if (this.plate) this.world.removeCollider(this.plate, true);
+    this.plate = radius
+      ? this.world.createCollider(RAPIER.ColliderDesc.cylinder(0.5, radius).setTranslation(0, -0.5, 0))
+      : undefined;
   }
 
   revive(p: [number, number, number], q: [number, number, number, number]) {
@@ -197,9 +221,14 @@ export class Drive {
     this.rpm = engineRpm();
     const limit = reverse ? car.reverseSpeedKph : car.topSpeedKph;
     const force =
-      abs * 3.6 >= limit
+      abs * 3.6 >= limit * this.speedMultiplier
         ? 0
-        : (throttle * torque(this.rpm) * car.gearRatios[this.gear] * car.finalDrive) / car.wheelRadius;
+        : (this.massMultiplier *
+            throttle *
+            torque(this.rpm) *
+            car.gearRatios[this.gear] *
+            car.finalDrive) /
+          car.wheelRadius;
     this.steer +=
       ((input.steer * p.steerAngle) / (1 + abs * p.steerFalloff) - this.steer) *
       (1 - Math.exp(-p.steerResponse * dt));
@@ -242,7 +271,10 @@ export class Drive {
     this.body.applyTorqueImpulse(localTorque.applyQuaternion(q).multiplyScalar(dt), true);
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.held =
-      input.reset && (up.y < 0 || Math.hypot(vel.x, vel.y, vel.z) < p.resetSpeed) && !this.cooldown
+      this.allowFlip &&
+      input.reset &&
+      (up.y < 0 || Math.hypot(vel.x, vel.y, vel.z) < p.resetSpeed) &&
+      !this.cooldown
         ? this.held + dt
         : 0;
     if (this.held >= p.resetHold) {
@@ -266,7 +298,13 @@ export class Drive {
         const direction = new Vector3(...contact.hit.localDir).applyQuaternion(this.body.rotation());
         this.body.applyImpulse(direction.multiplyScalar(boost), true);
       }
-      if (this.proposeHit) this.proposeHit(contact.hit, this.contacts.attacker);
+      const outward = new Vector3(...contact.hit.localDir).applyQuaternion(this.body.rotation());
+      const attacker = this.contacts.attacker;
+      const otherVelocity = this.contacts.otherVelocity;
+      const outgoing =
+        attacker && otherVelocity && outward.dot(vel) < -Math.max(0, outward.dot(otherVelocity));
+      if (outgoing) this.claimHit?.(attacker, contact.hit.impulse);
+      if (this.proposeHit) this.proposeHit(contact.hit, outgoing ? "" : attacker);
       else {
         const changes = this.damage.apply(contact.hit);
         this.onImpact?.(contact.hit, changes);

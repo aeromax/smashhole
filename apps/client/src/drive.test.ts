@@ -1,6 +1,6 @@
 import { beforeAll, afterEach, expect, test } from "vitest";
 import RAPIER from "@dimforge/rapier3d-compat";
-import { physics as p } from "@smashhole/shared";
+import { physics as p, rules } from "@smashhole/shared";
 import { Drive, neutral, type Input } from "./drive";
 
 beforeAll(async () => {
@@ -105,4 +105,16 @@ test("collision events change visible vertices, release debris and eject a joint
   expect(sounds.filter((kind) => kind === "boom")).toHaveLength(1);
   fx.update(21);
   expect(hood.parent).toBeNull();
+});
+
+test("a crumbled Plate ring removes its collision surface", () => {
+  spawn();
+  const { radius, ringWidth, fallHeight } = rules.sumo;
+  sim.usePlate(radius);
+  sim.revive([radius - ringWidth / 2, 1, 0], [0, 0, 0, 1]);
+  run(0.5);
+  expect(sim.body.translation().y).toBeGreaterThan(0);
+  sim.usePlate(radius - ringWidth);
+  run(1.5);
+  expect(sim.body.translation().y).toBeLessThan(fallHeight);
 });

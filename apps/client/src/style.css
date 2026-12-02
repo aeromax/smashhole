@@ -43,3 +43,6 @@ dialog button:disabled { opacity:.45;cursor:default }
 .voice-row > :first-child { min-width: 0; overflow-wrap: anywhere }
 .voice-row label { grid-column: 1 / -1 }
 #transmit { color: #e4fa56; font: 600 12px monospace; padding: 5px 8px; background: #171814ed }
+
+#objective-status { position: fixed; right: 4vw; top: 132px; margin: 0; background: #181b15ee; padding: 8px 10px; color: #e4fa56; font: 600 13px monospace }
+#mode { color: inherit; background: #10130e; border: 1px solid #697060; padding: 6px }

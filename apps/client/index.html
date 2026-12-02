@@ -14,6 +14,7 @@
 <label>Room code<input id="code" maxlength="10" placeholder="Leave blank to create a room" autocomplete="off"></label>
 <button type="submit">Enter room</button><p id="join-error" role="alert"></p></form>
 <div id="match" hidden><p>Room <b id="room-info"></b> <button id="copy" type="button">Copy invite</button></p>
+<label id="mode-picker" hidden>Game mode<select id="mode"></select></label>
 <h3 id="round-status">Free Roam</h3><ul id="roster"></ul>
 <div class="room-actions"><button id="ready" type="button">Ready</button><button id="start" type="button">Start Derby</button>
 <button id="free" type="button">Free Roam</button><button id="retire" type="button">Retire car</button><button id="leave" type="button">Leave room</button></div>
@@ -26,5 +27,5 @@
 <label>Voice volume<input type="range" id="voice-volume" min="0" max="1" step="0.05" value="1"></label><ul id="voice-roster" aria-label="Driver voice controls"></ul></div>
 <div id="mic-meter-row" hidden><label>Microphone level<meter id="mic-meter" min="0" max="1" value="0"></meter></label></div>
 </div></div></dialog>
-<ul id="opponents" aria-label="Other drivers"></ul><strong id="race-clock"></strong><p id="error" role="alert" hidden></p>
+<ul id="opponents" aria-label="Other drivers"></ul><strong id="race-clock"></strong><p id="objective-status" hidden></p><p id="error" role="alert" hidden></p>
 </main><script type="module" src="/src/main.ts"></script></body></html>

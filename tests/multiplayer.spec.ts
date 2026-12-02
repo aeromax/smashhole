@@ -35,7 +35,7 @@ test("two isolated drivers share movement, a wall impact and the Derby result at
   browser,
   baseURL,
 }) => {
-  test.setTimeout(150000);
+  test.setTimeout(195000);
   const contexts = await Promise.all([
     browser.newContext({ viewport: { width: 580, height: 360 } }),
     browser.newContext({ viewport: { width: 580, height: 360 } }),
@@ -51,38 +51,55 @@ test("two isolated drivers share movement, a wall impact and the Derby result at
           if (node.isScene) window.derbyScene = node;
         });
       });
-      page.on("pageerror",error=>console.error("Browser error",error.message));
-      await page.addInitScript(()=>{
-        const Native=window.WebSocket;
+      page.on("pageerror", (error) => console.error("Browser error", error.message));
+      await page.addInitScript(() => {
+        const Native = window.WebSocket;
         class DelayedSocket extends Native {
-          constructor(url:string|URL,protocols?:string|string[]){
-            super(url,protocols);
-            if(!new URL(url).pathname.startsWith("/ws/"))return;
-            const delayed=new WeakSet<Event>();
-            this.addEventListener("message",event=>{
-              if(delayed.has(event))return;
+          constructor(url: string | URL, protocols?: string | string[]) {
+            super(url, protocols);
+            if (!new URL(url).pathname.startsWith("/ws/")) return;
+            const delayed = new WeakSet<Event>();
+            this.addEventListener("message", (event) => {
+              if (delayed.has(event)) return;
               event.stopImmediatePropagation();
-              const copy=new MessageEvent("message",{data:event.data,origin:event.origin});
+              const copy = new MessageEvent("message", { data: event.data, origin: event.origin });
               delayed.add(copy);
-              setTimeout(()=>this.dispatchEvent(copy),75);
+              setTimeout(() => this.dispatchEvent(copy), 75);
             });
           }
-          override send(data:Parameters<WebSocket["send"]>[0]){
-            if(!new URL(this.url).pathname.startsWith("/ws/")){super.send(data);return;}
-            const copy=ArrayBuffer.isView(data)?new Uint8Array(data.buffer,data.byteOffset,data.byteLength).slice():data;
-            setTimeout(()=>{if(this.readyState===Native.OPEN)super.send(copy);},75);
+          override send(data: Parameters<WebSocket["send"]>[0]) {
+            if (!new URL(this.url).pathname.startsWith("/ws/")) {
+              super.send(data);
+              return;
+            }
+            const copy = ArrayBuffer.isView(data)
+              ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength).slice()
+              : data;
+            setTimeout(() => {
+              if (this.readyState === Native.OPEN) super.send(copy);
+            }, 75);
           }
         }
-        window.WebSocket=DelayedSocket;
+        window.WebSocket = DelayedSocket;
       });
     }
     await host.goto(baseURL!);
     await host.locator("#multiplayer").click();
     await enter(host, "Alex");
-    await expect.poll(async()=>[await host.locator("#status").textContent(),await host.locator("#join-error").textContent()],{timeout:20000}).toEqual(["Free Roam",""]);
+    await expect
+      .poll(
+        async () => [
+          await host.locator("#status").textContent(),
+          await host.locator("#join-error").textContent(),
+        ],
+        { timeout: 20000 },
+      )
+      .toEqual(["Free Roam", ""]);
     await guest.goto(host.url());
     await enter(guest, "Sam", "wrong");
-    await expect(guest.locator("#join-error")).toContainText("Incorrect room password",{timeout:15000});
+    await expect(guest.locator("#join-error")).toContainText("Incorrect room password", {
+      timeout: 15000,
+    });
     await enter(guest, "Sam");
     await expect(guest.locator("#status")).toHaveText("Free Roam", { timeout: 15000 });
     const driver = await guest.locator("#opponents li").first().getAttribute("data-driver");
@@ -122,6 +139,17 @@ test("two isolated drivers share movement, a wall impact and the Derby result at
     await guest.locator("#retire").click();
     for (const page of [host, guest])
       await expect(page.locator("#round-status")).toHaveText("Alex wins round 1");
+    await host.locator("#free").click();
+    for (const page of [host, guest]) {
+      await expect(page.locator("#round-status")).toHaveText("Free Roam");
+      await page.locator("#ready").click();
+    }
+    await host.getByLabel("Game mode").selectOption("sumo");
+    await host.locator("#start").click();
+    for (const page of [host, guest]) {
+      await expect(page.locator("h1")).toHaveText("The Plate");
+      await expect(page.locator("#objective-status")).toHaveText("Plate diameter 80 m");
+    }
   } finally {
     await Promise.all(contexts.map((c) => c.close()));
   }

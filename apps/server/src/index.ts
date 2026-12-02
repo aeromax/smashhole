@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { randomBytes, timingSafeEqual, createHash } from "node:crypto";
 import { type Client, defineRoom, defineServer, Room, ServerError } from "colyseus";
-import { config, hitSchema, profile, rules, unpack, pack } from "@smashhole/shared";
+import { config, hitSchema, isMode, profile, rules, unpack, pack } from "@smashhole/shared";
 import { VoiceTickets } from "./voice";
 import { Match } from "./match";
 const password = process.env.SERVER_PASSWORD || randomBytes(12).toString("base64url");
@@ -63,6 +63,11 @@ class PitRoom extends Room {
       if (!hit.success) return;
       const strike = this.game.impact(c.sessionId, data.life, hit.data, data.attacker, Date.now());
       if (strike) this.broadcast("impact", strike);
+      if (
+        typeof data.attacker === "string" &&
+        this.game.claim(data.attacker, c.sessionId, data.life, hit.data.impulse, Date.now())
+      )
+        this.publish();
     });
     this.onMessage("ready", (c, ready) => {
       const p = this.game.cars.get(c.sessionId);
@@ -71,8 +76,17 @@ class PitRoom extends Room {
         this.publish();
       }
     });
-    this.onMessage("start", (c) => {
-      if (this.game.start(c.sessionId, Date.now())) this.publish();
+    this.onMessage("hit-claim", (c, data) => {
+      if (
+        typeof data?.victim !== "string" ||
+        !Number.isSafeInteger(data.life) ||
+        !Number.isFinite(data.impulse)
+      )
+        return;
+      if (this.game.claim(c.sessionId, data.victim, data.life, data.impulse, Date.now())) this.publish();
+    });
+    this.onMessage("start", (c, mode) => {
+      if (isMode(mode) && this.game.start(c.sessionId, Date.now(), mode)) this.publish();
     });
     this.onMessage("free", (c) => {
       if (this.game.free(c.sessionId)) this.publish();

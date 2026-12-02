@@ -40,3 +40,7 @@ Start the game with `pnpm dev` to run LiveKit alongside the game server. Join a 
 Open mic sends nearby speech automatically. Switch **Proximity mode** to **Hold V to talk** if you prefer push-to-talk. Hold **T** for radio across the room. On a standard controller, use **LB** for push-to-talk and **View** for radio. Wrecked drivers can transmit by radio. The room menu has master voice volume, plus mute and volume for each driver.
 
 For a remote host, configure the game server with the HTTPS-backed `LIVEKIT_PUBLIC_URL` (a `wss://` URL) and matching `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`. Proxy `/api` to the game server as well as `/ws`. LiveKit handles the WebRTC connection separately. See [LiveKit ports and firewall](https://docs.livekit.io/transport/self-hosting/ports-firewall/) for the required media and relay ports.
+
+## Core game modes
+
+The host picks a mode in the multiplayer menu. When everyone is ready, select **Start**. Capture the Flag and Juggernaut rank drivers by score. Hot Potato and Sumo reward the last driver left. Infection lets the surviving drivers win by outlasting the clock. Sumo takes place on The Plate and plays as a best-of-five series.

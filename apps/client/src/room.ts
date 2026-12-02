@@ -1,5 +1,15 @@
 import { Client, type Room } from "@colyseus/sdk";
-import { config, pack, unpack, type Frame, type Lobby, type Strike, type Hit } from "@smashhole/shared";
+import {
+  config,
+  modeNames,
+  isMode,
+  pack,
+  unpack,
+  type Frame,
+  type Lobby,
+  type Strike,
+  type Hit,
+} from "@smashhole/shared";
 
 export class Session {
   room?: Room;
@@ -34,6 +44,8 @@ export class Session {
     const ready = el<HTMLButtonElement>("ready"),
       start = el<HTMLButtonElement>("start"),
       free = el<HTMLButtonElement>("free");
+    const mode = el<HTMLSelectElement>("mode");
+    for (const [value, name] of Object.entries(modeNames)) mode.add(new Option(name, value));
     const render = () => {
       const s = this.state,
         me = this.self;
@@ -44,9 +56,9 @@ export class Session {
           ? "Free Roam"
           : s.phase === "results"
             ? s.winner
-              ? s.winner + " wins round " + s.round
+              ? s.winner + (s.mode === "infection" ? " win" : " wins round " + s.round)
               : "Round drawn"
-            : "Classic Derby · Round " + s.round;
+            : modeNames[s.mode] + " · Round " + s.round;
       status.textContent = this.connected ? title : "Reconnecting…";
       info.textContent = this.room?.roomId ?? "";
       el("round-status").textContent = title;
@@ -56,10 +68,11 @@ export class Session {
           li.textContent =
             p.nickname +
             (p.id === s.host ? " · Host" : "") +
+            (p.role === "infected" ? " · Infected" : p.role === "juggernaut" ? " · Juggernaut" : "") +
             " · " +
             (!p.online ? "Reconnecting" : !p.alive ? "Out" : p.ready ? "Ready" : "Driving") +
             " · " +
-            p.score +
+            (s.mode === "flag" ? p.score.toFixed(1) : p.score) +
             " pts";
           li.style.borderLeftColor = p.paint;
           return li;
@@ -69,7 +82,18 @@ export class Session {
       ready.textContent = me.ready ? "Unready" : "Ready";
       start.hidden = !host || s.phase === "derby";
       start.disabled = s.drivers.length < 2 || s.drivers.some((p) => !p.online || !p.ready);
-      start.textContent = s.phase === "results" && !s.finished ? "Next round" : "Start Derby";
+      el("mode-picker").hidden = !host || s.phase === "derby" || (s.phase === "results" && !s.finished);
+      if (s.phase === "derby") mode.value = s.mode;
+      const labelStart = () => {
+        start.textContent =
+          s.phase === "results" && !s.finished
+            ? "Next round"
+            : mode.value === "derby"
+              ? "Start Derby"
+              : "Start " + modeNames[isMode(mode.value) ? mode.value : "derby"];
+      };
+      labelStart();
+      mode.onchange = labelStart;
       free.hidden = !host || s.phase === "free";
       el("retire").hidden = !me.alive || s.phase !== "derby";
     };
@@ -78,7 +102,7 @@ export class Session {
     if (invite) dialog.showModal();
     ready.onclick = () => this.room?.send("ready", !this.self?.ready);
     start.onclick = () => {
-      this.room?.send("start");
+      this.room?.send("start", mode.value);
       dialog.close();
     };
     free.onclick = () => this.room?.send("free");

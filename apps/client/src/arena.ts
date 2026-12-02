@@ -1,3 +1,4 @@
+import { ModeView, showRole } from "./mode-view";
 import { Session } from "./room";
 import { Peer, paint, disposeModel } from "./peers";
 import { rules, spawnPose, fireRadius, type Frame } from "@smashhole/shared";
@@ -38,13 +39,15 @@ export async function showArena(canvas: HTMLCanvasElement, session: Session) {
   sun.shadow.normalBias = 0.06;
   scene.add(sun);
 
+  const pit = new THREE.Group();
+  scene.add(pit);
   const cube = new THREE.BoxGeometry();
   function box(w: number, h: number, d: number, color: number, x: number, y: number, z: number) {
     const mesh = new THREE.Mesh(cube, new THREE.MeshStandardMaterial({ color, roughness: 0.85 }));
     mesh.scale.set(w, h, d);
     mesh.position.set(x, y, z);
     mesh.castShadow = mesh.receiveShadow = true;
-    scene.add(mesh);
+    pit.add(mesh);
     return mesh;
   }
   const { length, width, barriers } = config.arena;
@@ -56,7 +59,7 @@ export async function showArena(canvas: HTMLCanvasElement, session: Session) {
   dirt.rotation.x = -Math.PI / 2;
   dirt.scale.set(length / 2, width / 2, 1);
   dirt.receiveShadow = true;
-  scene.add(dirt);
+  pit.add(dirt);
 
   // Fit each concrete block to the chord between adjacent points on the oval.
   const walls = new THREE.InstancedMesh(cube, new THREE.MeshStandardMaterial(), barriers);
@@ -71,7 +74,7 @@ export async function showArena(canvas: HTMLCanvasElement, session: Session) {
     walls.setColorAt(i, new THREE.Color(i % 8 < 4 ? 0xc0462b : 0xdfceb0));
   }
   walls.castShadow = walls.receiveShadow = true;
-  scene.add(walls);
+  pit.add(walls);
 
   for (const side of [-1, 1]) {
     for (let row = 0; row < 6; row++) {
@@ -105,7 +108,8 @@ export async function showArena(canvas: HTMLCanvasElement, session: Session) {
     new THREE.MeshStandardMaterial({ color: 0xa19a77, flatShading: true }),
   );
   jump.castShadow = jump.receiveShadow = true;
-  scene.add(jump);
+  pit.add(jump);
+  const modeView = new ModeView(scene);
   let model = sedan();
   scene.add(model.body);
   const camera = new THREE.PerspectiveCamera(physics.camera.fov, 1, 0.1, 600);
@@ -231,6 +235,30 @@ export async function showArena(canvas: HTMLCanvasElement, session: Session) {
       localLife = -1;
       reset(0, "#ea6627");
     }
+    const sumo = state?.mode === "sumo" && state.phase !== "free";
+    pit.visible = !sumo;
+    drive.usePlate(sumo ? state.objective.plateRadius : 0);
+    drive.speedMultiplier =
+      state?.phase === "derby" && state.mode === "flag" && state.objective.holder === me?.id
+        ? rules.flag.speedMultiplier
+        : 1;
+    drive.allowFlip = me?.role !== "juggernaut";
+    drive.configureMass(
+      sumo
+        ? rules.sumo.massMultiplier
+        : me?.role === "juggernaut"
+          ? rules.juggernaut.massMultiplier
+          : me?.role === "infected"
+            ? rules.infection.massMultiplier
+            : 1,
+    );
+    showRole(model.body, me?.role ?? "driver");
+    drive.claimHit = me
+      ? (target, impulse) => {
+          const peer = peers.get(target);
+          if (peer) session.room?.send("hit-claim", { victim: target, life: peer.driver.life, impulse });
+        }
+      : undefined;
     drive.proposeHit = me ? (hit, attacker) => session.hit(hit, attacker) : undefined;
     if (me && !me.alive) {
       if (!drive.damage.wrecked && me.life === localLife && state?.phase !== "free") {
@@ -256,6 +284,7 @@ export async function showArena(canvas: HTMLCanvasElement, session: Session) {
         peer = new Peer(p, scene, drive);
         peers.set(p.id, peer);
       }
+      showRole(peer.model.body, p.role);
       if (!p.alive) peer.wreck();
     }
     telemetry.replaceChildren(
@@ -354,13 +383,20 @@ export async function showArena(canvas: HTMLCanvasElement, session: Session) {
     );
     const state = session.state;
     const remaining = state ? state.ends - Date.now() - session.clockOffset : 0;
-    fire.visible = state?.phase === "derby" && fireRadius(remaining) < 1;
+    modeView.update(
+      state,
+      Date.now() + session.clockOffset,
+      session.self?.id,
+      (id) => (id === session.self?.id ? model.body : peers.get(id)?.model.body),
+      () => audio.effect(0.3, "beep"),
+    );
+    fire.visible = state?.phase === "derby" && state.mode === "derby" && fireRadius(remaining) < 1;
     if (fire.visible) {
       const r = fireRadius(remaining);
       fire.scale.set((config.arena.length * r) / 2, 1, (config.arena.width * r) / 2);
     }
     clock.textContent =
-      state?.phase === "derby"
+      state?.phase === "derby" && state.ends
         ? "Round " +
           state.round +
           " · " +
