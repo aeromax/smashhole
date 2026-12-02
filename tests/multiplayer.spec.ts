@@ -51,16 +51,35 @@ test("two isolated drivers share movement, a wall impact and the Derby result at
           if (node.isScene) window.derbyScene = node;
         });
       });
-      await page.routeWebSocket(/\/ws\//, (ws) => {
-        const upstream = ws.connectToServer();
-        ws.onMessage((data) => setTimeout(() => upstream.send(data), 75));
-        upstream.onMessage((data) => setTimeout(() => ws.send(data), 75));
+      page.on("pageerror",error=>console.error("Browser error",error.message));
+      await page.addInitScript(()=>{
+        const Native=window.WebSocket;
+        class DelayedSocket extends Native {
+          constructor(url:string|URL,protocols?:string|string[]){
+            super(url,protocols);
+            if(!new URL(url).pathname.startsWith("/ws/"))return;
+            const delayed=new WeakSet<Event>();
+            this.addEventListener("message",event=>{
+              if(delayed.has(event))return;
+              event.stopImmediatePropagation();
+              const copy=new MessageEvent("message",{data:event.data,origin:event.origin});
+              delayed.add(copy);
+              setTimeout(()=>this.dispatchEvent(copy),75);
+            });
+          }
+          override send(data:Parameters<WebSocket["send"]>[0]){
+            if(!new URL(this.url).pathname.startsWith("/ws/")){super.send(data);return;}
+            const copy=ArrayBuffer.isView(data)?new Uint8Array(data.buffer,data.byteOffset,data.byteLength).slice():data;
+            setTimeout(()=>{if(this.readyState===Native.OPEN)super.send(copy);},75);
+          }
+        }
+        window.WebSocket=DelayedSocket;
       });
     }
     await host.goto(baseURL!);
     await host.locator("#multiplayer").click();
     await enter(host, "Alex");
-    await expect(host.locator("#status")).toHaveText("Free Roam", { timeout: 15000 });
+    await expect.poll(async()=>[await host.locator("#status").textContent(),await host.locator("#join-error").textContent()],{timeout:20000}).toEqual(["Free Roam",""]);
     await guest.goto(host.url());
     await enter(guest, "Sam", "wrong");
     await expect(guest.locator("#join-error")).not.toBeEmpty();
