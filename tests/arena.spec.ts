@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
-test("a browser renders the arena and joins a live room", async ({ page }) => {
+test("a browser renders the solo practice arena", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("canvas")).toHaveAttribute("data-rendered", "true");
-  await expect(page.getByRole("status")).toHaveText("Room connected");
+  await expect(page.getByRole("status")).toHaveText("Solo practice");
 });
 
 test("keyboard drives the rendered sedan and the camera can return to chase", async ({ page }) => {
@@ -36,4 +36,17 @@ test("a standard gamepad trigger accelerates the sedan", async ({ page }) => {
   await expect
     .poll(async () => Number(await page.locator("#speed").textContent()), { timeout: 15000 })
     .toBeGreaterThan(8);
+});
+
+test("driving into the far barrier leaves persistent body damage", async ({ page }) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 640, height: 400 });
+  await page.goto("/");
+  await expect(page.locator("canvas")).toHaveAttribute("data-rendered", "true");
+  await page.keyboard.down("w");
+  await expect
+    .poll(async () => Number(await page.locator("#integrity").textContent()), { timeout: 60000 })
+    .toBeLessThan(99);
+  await page.keyboard.up("w");
+  await expect(page.locator("#engine-status")).not.toHaveText("Engine 100%");
 });

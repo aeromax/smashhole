@@ -1,6 +1,6 @@
 import { beforeAll, afterEach, expect, test } from "vitest";
 import RAPIER from "@dimforge/rapier3d-compat";
-import { physics as p } from "@smashhole/shared";
+import { physics as p, rules } from "@smashhole/shared";
 import { Drive, neutral, type Input } from "./drive";
 
 beforeAll(async () => {
@@ -50,4 +50,97 @@ test("holding reset rights an overturned car in place", () => {
   expect(
     Math.hypot(sim.body.translation().x - start.x, sim.body.translation().z - start.z),
   ).toBeLessThan(1);
+});
+
+test("a 50 km/h head-on wall strike damages the nose and repeated collisions detach parts", () => {
+  spawn();
+  const strike = () => {
+    sim.body.setTranslation({ x: 0, y: 0.65, z: 32 }, true);
+    sim.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+    sim.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    sim.body.setLinvel({ x: 0, y: 0, z: 50 / 3.6 }, true);
+    run(0.65);
+  };
+  strike();
+  expect(sim.damage.health.get("body_front")).toBeLessThan(100);
+  expect(sim.damage.health.get("hood")).toBeGreaterThan(0);
+  for (let i = 0; i < 6; i++) strike();
+  expect(sim.damage.health.get("hood")).toBe(0);
+  expect(
+    Math.min(sim.damage.health.get("wheel_front_left")!, sim.damage.health.get("wheel_front_right")!),
+  ).toBe(0);
+  expect(sim.damage.engine).toBe(0);
+  run(3);
+  expect(sim.damage.wrecked).toBe(true);
+});
+
+test("collision events change visible vertices, release debris and eject a jointed driver", async () => {
+  const { Scene } = await import("three"),
+    { sedan } = await import("./sedan"),
+    { crashEffects } = await import("./crash-effects");
+  spawn();
+  const scene = new Scene(),
+    model = sedan();
+  scene.add(model.body);
+  const hood = model.parts.get("hood")!;
+  const before = hood.geometry.attributes.position.array.slice();
+  const sounds: string[] = [];
+  const fx = crashEffects(scene, sim, model, (_strength, kind) => sounds.push(kind));
+  sim.onImpact = fx.impact;
+  sim.onWreck = fx.wreck;
+  for (let i = 0; i < 7; i++) {
+    sim.body.setTranslation({ x: 0, y: 0.65, z: 32 }, true);
+    sim.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+    sim.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    sim.body.setLinvel({ x: 0, y: 0, z: 50 / 3.6 }, true);
+    run(0.65);
+    if (i === 0) {
+      expect(hood.parent).toBe(model.body);
+      expect(hood.geometry.attributes.position.array).not.toEqual(before);
+    }
+  }
+  run(3);
+  expect(hood.parent).toBe(scene);
+  expect(sim.world.impulseJoints.len()).toBe(5);
+  expect(sounds.filter((kind) => kind === "boom")).toHaveLength(1);
+  fx.update(21);
+  expect(hood.parent).toBeNull();
+});
+
+test("a crumbled Plate ring removes its collision surface", () => {
+  spawn();
+  const { radius, ringWidth, fallHeight } = rules.sumo;
+  sim.usePlate(radius);
+  sim.revive([radius - ringWidth / 2, 1, 0], [0, 0, 0, 1]);
+  run(0.5);
+  expect(sim.body.translation().y).toBeGreaterThan(0);
+  sim.usePlate(radius - ringWidth);
+  run(1.5);
+  expect(sim.body.translation().y).toBeLessThan(fallHeight);
+});
+
+test("a prepared truck drives and takes damage using its own parts after a chassis swap", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { garageCar, vehicleFor } = await import("@smashhole/shared");
+  const source = readFileSync(new URL("../../../content/cars/municipal-menace/car.json", import.meta.url), "utf8");
+  const truck = garageCar.parse(JSON.parse(source));
+  const vehicle = vehicleFor(truck);
+  spawn();
+  sim.useVehicle(vehicle);
+  sim.revive(p.spawn, [0, 0, 0, 1]);
+  run(1);
+  expect(sim.grounded).toBe(4);
+  expect(sim.body.numColliders()).toBe(3);
+  run(2, { gas: 1 });
+  expect(sim.speed * 3.6).toBeGreaterThan(20);
+  sim.body.setTranslation({ x: 0, y: 0.85, z: 30 }, true);
+  sim.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+  sim.body.setLinvel({ x: 0, y: 0, z: 50 / 3.6 }, true);
+  run(0.75);
+  expect(sim.damage.integrity).toBeLessThan(1);
+  expect(sim.damage.model.parts.some((part) => part.id.startsWith("compactor-hopper"))).toBe(true);
+  sim.useVehicle(vehicleFor());
+  sim.revive(p.spawn, [0, 0, 0, 1]);
+  expect(sim.body.numColliders()).toBe(4);
+  expect(sim.damage.integrity).toBe(1);
 });

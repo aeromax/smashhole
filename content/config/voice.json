@@ -1,0 +1,8 @@
+{
+  "nearDistance": 15,
+  "farDistance": 120,
+  "radioLowHz": 360,
+  "radioHighHz": 3000,
+  "voiceActivityLevel": 0.016,
+  "voiceActivityHoldMs": 280
+}

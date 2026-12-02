@@ -1,6 +1,11 @@
 import { physics } from "@smashhole/shared";
 import type { Input } from "./drive";
 
+export function activeGamepad() {
+  if (!document.hasFocus()) return undefined;
+  return Array.from(navigator.getGamepads()).find((pad) => pad?.mapping === "standard");
+}
+
 export function controls(unlockAudio: () => void) {
   const keys = new Set<string>();
   const bindings = new Set([
@@ -17,6 +22,7 @@ export function controls(unlockAudio: () => void) {
   ]);
   window.addEventListener("keydown", (e) => {
     if (
+      document.querySelector("dialog[open]") ||
       !bindings.has(e.code) ||
       e.ctrlKey ||
       e.metaKey ||
@@ -32,9 +38,11 @@ export function controls(unlockAudio: () => void) {
   window.addEventListener("blur", () => keys.clear());
   window.addEventListener("pointerdown", unlockAudio);
   return (): Input => {
-    const pad = document.hasFocus()
-      ? Array.from(navigator.getGamepads()).find((g) => g?.mapping === "standard")
-      : undefined;
+    if (document.querySelector("dialog[open]")) {
+      keys.clear();
+      return { gas: 0, brake: 0, steer: 0, handbrake: false, reset: false };
+    }
+    const pad = activeGamepad();
     const axis = pad?.axes[0] ?? 0;
     const stick =
       Math.abs(axis) > physics.padDeadzone
