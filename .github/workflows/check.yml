@@ -24,3 +24,28 @@ jobs:
           name: browser-failure-details
           path: test-results/
           if-no-files-found: ignore
+  production:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start the Coolify image
+        run: |
+          docker build -t smashhole:test .
+          docker run -d --name smashhole-test -p 127.0.0.1:3000:3000 \
+            -e SERVER_PASSWORD=container-smoke-fixture smashhole:test
+      - name: Check the game and matchmaking
+        run: |
+          curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3000/healthz
+          page=$(curl -fsS http://127.0.0.1:3000/)
+          grep -q 'Interactive 3D derby arena' <<< "$page"
+          asset=$(grep -oE '/assets/index-[a-zA-Z0-9_-]+\.js' <<< "$page")
+          curl -fsS "http://127.0.0.1:3000${asset}" -o /dev/null
+          curl -fsS http://127.0.0.1:3000/admin/cars | grep -q 'Interactive 3D derby arena'
+          curl -fsS http://127.0.0.1:3000/r/0123456789 | grep -q 'Interactive 3D derby arena'
+          curl -fsS http://127.0.0.1:3000/api/cars | jq -e 'length == 6'
+          curl -fsS -H 'Content-Type: application/json' \
+            -d '{"nickname":"Container smoke","paint":"#ea6627","password":"container-smoke-fixture"}' \
+            http://127.0.0.1:3000/matchmake/create/pit | jq -e '.sessionId'
+      - name: Show container logs
+        if: failure()
+        run: docker logs smashhole-test
