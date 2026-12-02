@@ -1,3 +1,4 @@
+import { enginePlume } from "./engine-plume";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { config } from "@smashhole/shared";
@@ -121,6 +122,8 @@ export async function showArena(canvas: HTMLCanvasElement) {
     cameraButton.blur();
   });
   const audio = engineAudio(document.querySelector<HTMLButtonElement>("#sound")!);
+  const plume = enginePlume(scene);
+  const exhaust = new THREE.Vector3();
   const effects = crashEffects(scene, drive, model, audio.effect);
   const integrity = document.querySelector<HTMLElement>("#integrity")!;
   const engineStatus = document.querySelector<HTMLElement>("#engine-status")!;
@@ -209,6 +212,11 @@ export async function showArena(canvas: HTMLCanvasElement) {
     }
     hud.textContent = String(Math.round(Math.abs(drive.speed) * 3.6));
     gear.textContent = drive.speed < -physics.directionThreshold ? "R" : String(drive.gear + 1);
+    plume(
+      elapsed,
+      model.body.localToWorld(exhaust.set(0, 0.45, 1.42)),
+      drive.damage.engine / damageConfig.health.engine,
+    );
     const shake = effects.update(elapsed);
     if (shake && !orbit.enabled) camera.position.y += (Math.random() - 0.5) * shake * 0.45;
     engineStatus.textContent = drive.damage.wrecked

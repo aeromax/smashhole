@@ -46,8 +46,7 @@ export function crashEffects(
   ring.visible = false;
   scene.add(ring);
   const matrix = new T.Object3D();
-  let smoke = 0,
-    shake = 0,
+  let shake = 0,
     beep = 0,
     ejected = false;
   function pose() {
@@ -211,12 +210,6 @@ export function crashEffects(
   function update(dt: number) {
     const hp = drive.damage.engine / cfg.health.engine;
     const origin = worldPoint([0, 0.45, 1.42]);
-    smoke -= dt;
-    if (hp <= cfg.smokeThreshold && smoke <= 0) {
-      smoke = cfg.smokeInterval;
-      spray(origin, 2, hp < 0.25 ? 0x38332f : 0x827c73, 0.19, 1.1, 1.8, 1.7);
-      if (hp <= cfg.fireThreshold) spray(origin, 4, 0xff732b, 0.16, 1.8, 2, 0.65);
-    }
     light.position.copy(origin);
     light.intensity = hp <= cfg.fireThreshold ? 8 + Math.random() * 5 : 0;
     if (shake > 0) light.intensity += (100 * shake) / cfg.shakeSeconds;
