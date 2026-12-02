@@ -1,0 +1,13 @@
+* { box-sizing: border-box }
+body { margin: 0; background: #292527; color: #fff5db; font-family: "Arial Narrow", Arial, sans-serif }
+canvas { width: 100vw; height: 100dvh; display: block; touch-action: none }
+header, section, footer, #error { position: fixed; left: clamp(20px,4vw,68px) }
+header { top: 26px; right: 4vw; display: flex; justify-content: space-between; align-items: center; text-transform: uppercase }
+header b { background: #e4fa56; color: #171914; padding: 5px 11px; letter-spacing: -.06em; font-size: 22px; font-style: italic }
+#status, footer, #event { font: 600 12px/1.5 monospace; letter-spacing: .09em }
+#status, footer { background: #171814ed; padding: 6px 10px }
+section { bottom: 68px; pointer-events: none; text-shadow: 0 2px 16px #261d19 }
+#event { text-transform: uppercase; color: #e4fa56 }
+h1 { margin: 0; font: italic 1000 clamp(52px,8vw,128px)/.96 Arial,sans-serif; text-transform: uppercase; letter-spacing: -.08em }
+footer { bottom: 22px } i { color: #e4fa56 }
+#error { top: 20%; padding: 12px; background: #292527 }

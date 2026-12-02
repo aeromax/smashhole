@@ -1,0 +1,6 @@
+{
+  "names": { "game": "Smashhole", "event": "Idiot Rally", "driver": "Crash Test Dumbass", "arena": "The Pit" },
+  "room": { "id": "pit", "capacity": 8 },
+  "network": { "clientPort": 5173, "serverPort": 2567 },
+  "arena": { "length": 120, "width": 76, "barriers": 112 }
+}
