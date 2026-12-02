@@ -80,6 +80,7 @@ export class VoiceChat {
       this.keys.clear();
       this.meterRow.hidden = !this.meterRow.hidden;
       this.test.textContent = this.meterRow.hidden ? "Test mic" : "Stop mic test";
+      this.transmitVoice(false);
     };
     window.addEventListener("keydown", (e) => {
       if (e.code !== "KeyT" && e.code !== "KeyV") return;
@@ -224,7 +225,8 @@ export class VoiceChat {
       this.mic.textContent = "Turn mic off";
       this.test.hidden = false;
       this.status.textContent = "Voice connected";
-    } catch {
+    } catch (error) {
+      console.warn("Microphone setup failed", error instanceof Error ? error.name : "unknown error");
       if (this.room === room) this.stopMicrophone("Microphone unavailable. Listening only.");
     } finally {
       if (this.room === room) {

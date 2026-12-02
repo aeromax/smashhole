@@ -39,10 +39,18 @@ test("four drivers hear proximity and radio over LiveKit and can mute a sender",
         Object.defineProperty(window, "__THREE_DEVTOOLS__", { value: devtools });
         devtools.addEventListener("observe", (event) => {
           const node = (event as CustomEvent).detail;
-          if (node?.isWebGLRenderer)
-            queueMicrotask(() => {
-              node.shadowMap.enabled = false;
-            });
+          if (!node?.isWebGLRenderer) return;
+          queueMicrotask(() => {
+            node.shadowMap.enabled = false;
+            const render = node.render.bind(node);
+            let lastFrame = -Infinity;
+            node.render = (...args: unknown[]) => {
+              const now = performance.now();
+              if (now - lastFrame < 500) return;
+              lastFrame = now;
+              render(...args);
+            };
+          });
         });
         const original = AudioContext.prototype.createGain;
         const counts = new WeakMap<AudioContext, number>();
@@ -57,23 +65,26 @@ test("four drivers hear proximity and radio over LiveKit and can mute a sender",
           }
           return gain;
         };
-        const getMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-        navigator.mediaDevices.getUserMedia = async (constraints) => {
-          const mic = await getMedia(constraints);
-          if (!constraints?.audio) return mic;
-          // A steady speech-band fixture makes received level comparisons repeatable.
-          const generator = new AudioContext();
-          await generator.resume();
-          const oscillator = generator.createOscillator(),
-            level = generator.createGain();
-          level.gain.value = 0.16;
-          oscillator.frequency.value = 540;
-          const output = new MediaStreamAudioDestinationNode(generator);
-          oscillator.connect(level).connect(output);
-          oscillator.start();
-          for (const track of mic.getTracks()) track.stop();
-          return output.stream;
-        };
+        // A steady speech-band fixture makes received level comparisons repeatable.
+        let stream: MediaStream;
+        document.addEventListener(
+          "click",
+          (event) => {
+            if (!(event.target instanceof Element) || event.target.id !== "voice-join" || stream) return;
+            const generator = new AudioContext();
+            const oscillator = generator.createOscillator(),
+              level = generator.createGain();
+            level.gain.value = 0.16;
+            oscillator.frequency.value = 540;
+            const output = new MediaStreamAudioDestinationNode(generator);
+            oscillator.connect(level).connect(output);
+            oscillator.start();
+            stream = output.stream;
+            void generator.resume();
+          },
+          true,
+        );
+        navigator.mediaDevices.getUserMedia = async () => stream;
       });
       page.on("pageerror", (error) => console.error("Voice browser error", error.message));
     }
@@ -88,9 +99,19 @@ test("four drivers hear proximity and radio over LiveKit and can mute a sender",
       await expect(page.locator("#status")).toHaveText("Free Roam", { timeout: 20000 });
     }
     for (const page of pages) {
+      await page.bringToFront();
       await page.locator("#multiplayer").click();
       await page.getByRole("button", { name: "Enable voice" }).click();
-      await expect(page.getByRole("button", { name: "Turn mic off" })).toBeVisible({ timeout: 30000 });
+      await expect(page.locator("#voice-status")).toHaveText("Voice connected", { timeout: 35000 });
+      await expect
+        .poll(
+          async () => [
+            await page.locator("#voice-mic").textContent(),
+            await page.locator("#voice-status").textContent(),
+          ],
+          { timeout: 35000 },
+        )
+        .toEqual(["Turn mic off", "Voice connected"]);
     }
     await host.getByRole("button", { name: "Test mic", exact: true }).click();
     await expect
