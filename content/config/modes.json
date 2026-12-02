@@ -1,0 +1,63 @@
+{
+  "network": {
+    "snapshotHz": 30,
+    "claimWindowMs": 150,
+    "interpolateMs": 100,
+    "extrapolateMs": 250,
+    "reconnectSeconds": 30,
+    "remoteHitBoost": 0.12
+  },
+  "free": {
+    "respawnMs": 3000
+  },
+  "derby": {
+    "roundMs": 300000,
+    "shrinkStartMs": 180000,
+    "finalRadius": 0.22,
+    "roundWins": 2,
+    "maxRounds": 3,
+    "winPoints": 3,
+    "wreckPoints": 1,
+    "creditMs": 5000
+  },
+  "flag": {
+    "roundMs": 240000,
+    "countdownMs": 3000,
+    "dropMs": 1000,
+    "pickupRadius": 2.5,
+    "stealImpulse": 6000,
+    "immunityMs": 1500,
+    "speedMultiplier": 0.9,
+    "pointsPerSecond": 1
+  },
+  "bomb": {
+    "minFuseMs": 20000,
+    "maxFuseMs": 40000,
+    "warningMs": 5000,
+    "passImpulse": 6500,
+    "noReturnMs": 1500
+  },
+  "sumo": {
+    "radius": 40,
+    "rings": 4,
+    "ringMs": 30000,
+    "ringWidth": 6,
+    "fallHeight": -3,
+    "maxRounds": 5,
+    "roundWins": 3,
+    "massMultiplier": 2,
+    "damageMultiplier": 0.5
+  },
+  "juggernaut": {
+    "roundMs": 360000,
+    "massMultiplier": 4,
+    "healthMultiplier": 3,
+    "wreckPoints": 1,
+    "takeoverPoints": 5
+  },
+  "infection": {
+    "roundMs": 240000,
+    "infectImpulse": 7000,
+    "massMultiplier": 1.5
+  }
+}

@@ -1,8 +1,32 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Derby arena</title></head>
 <body><main><canvas aria-label="Interactive 3D derby arena"></canvas>
-<header><b id="game"></b><span id="status" role="status">Connecting…</span></header>
+<header><b id="game"></b><span id="transmit" hidden></span><span id="status" role="status">Solo practice</span></header>
 <section><div id="event"></div><h1>Loading arena…</h1></section>
-<footer>Drag to orbit <i>/</i> Scroll to zoom</footer>
-<p id="error" role="alert" hidden></p>
+<aside aria-label="Dashboard"><strong id="speed">0</strong> km/h <span>Gear <b id="gear">1</b></span><small>Body <b id="integrity">100</b>% · <b id="engine-status">Engine 100%</b></small></aside>
+<footer>W/S drive &amp; brake <i>/</i> A/D steer <i>/</i> Space handbrake <i>/</i> Hold R to right car</footer>
+<nav aria-label="Driving settings"><select id="garage" aria-label="Practice car" hidden><option value="pit-sedan">Pit Sedan</option></select><button type="button" id="multiplayer" disabled>Multiplayer</button><button type="button" id="restart" hidden>New car</button><button type="button" id="view">Arena view</button><button type="button" id="sound" aria-pressed="true">Sound on</button></nav>
+<dialog id="rooms" aria-labelledby="room-heading">
+<div class="room-heading"><h2 id="room-heading">Race room</h2><button type="button" id="close-rooms" aria-label="Close room menu">×</button></div>
+<form id="join-form"><label>Driver name<input id="nickname" required maxlength="24" autocomplete="nickname"></label>
+<label>Paint<input id="paint" type="color" value="#ea6627"></label>
+<label>Car<select id="room-car"><option value="pit-sedan">Pit Sedan</option></select></label>
+<label>Server password<input id="password" type="password" required autocomplete="current-password"></label>
+<label>Room code<input id="code" maxlength="10" placeholder="Leave blank to create a room" autocomplete="off"></label>
+<button type="submit">Enter room</button><p id="join-error" role="alert"></p></form>
+<div id="match" hidden><p>Room <b id="room-info"></b> <button id="copy" type="button">Copy invite</button></p>
+<div id="mode-picker" hidden><label>Game mode<select id="mode"></select></label></div>
+<h3 id="round-status">Free Roam</h3><ul id="roster"></ul>
+<div class="room-actions"><button id="ready" type="button">Ready</button><button id="start" type="button">Start Derby</button>
+<button id="free" type="button">Free Roam</button><button id="retire" type="button">Retire car</button><button id="leave" type="button">Leave room</button></div>
+<div id="voice-panel" hidden>
+<h3>Voice chat</h3>
+<div class="room-actions"><button type="button" id="voice-join">Enable voice</button><button type="button" id="voice-mic" hidden>Enable microphone</button><button type="button" id="voice-test" hidden>Test mic</button></div>
+<p id="voice-status" role="status"></p>
+<div id="voice-controls" hidden><label>Proximity mode<select id="voice-mode"><option value="open">Open mic</option><option value="ptt">Hold V to talk</option></select></label>
+<p>Hold T for radio. Wrecked drivers use radio.</p>
+<label>Voice volume<input type="range" id="voice-volume" min="0" max="1" step="0.05" value="1"></label><ul id="voice-roster" aria-label="Driver voice controls"></ul></div>
+<div id="mic-meter-row" hidden><label>Microphone level<meter id="mic-meter" min="0" max="1" value="0"></meter></label></div>
+</div></div></dialog>
+<ul id="opponents" aria-label="Other drivers"></ul><strong id="race-clock"></strong><p id="objective-status" hidden></p><p id="error" role="alert" hidden></p>
 </main><script type="module" src="/src/main.ts"></script></body></html>
