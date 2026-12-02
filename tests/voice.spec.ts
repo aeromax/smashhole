@@ -69,53 +69,42 @@ test("four drivers hear proximity and radio over LiveKit and can mute a sender",
         );
         navigator.mediaDevices.getUserMedia = async () => stream;
       });
-      await page.route(
-        (url) => url.pathname === "/" || url.pathname.startsWith("/r/"),
-        async (route) => {
-          if (route.request().resourceType() !== "document") {
-            await route.continue();
-            return;
-          }
-          const response = await route.fetch();
-          const html = (await response.text()).replace(
-            /<script[^>]+src="\/src\/main\.ts"><\/script>/,
-            "",
-          );
-          await route.fulfill({ response, body: html });
-        },
+      // Exercise production room and voice modules with deterministic positions and no WebGL renderer.
+      await page.route("**/src/main.ts", (route) =>
+        route.fulfill({
+          contentType: "application/javascript",
+          body: `
+          import { Session } from "/src/room.ts";
+          import { GameAudio } from "/src/audio.ts";
+          import { VoiceChat } from "/src/voice.ts";
+          const session = new Session();
+          const voice = new VoiceChat(session, new GameAudio());
+          const ear = { x: 0, y: 0, z: 0 };
+          setInterval(() => voice.update(performance.now(), ear, { x: 0, y: 0, z: 1 }, { x: 0, y: 1, z: 0 },
+            () => ({ position: { x: 0, y: 0, z: window.testVoiceDistance ?? 10 }, burning: false })), 35);
+          document.body.dataset.voiceReady = "true";
+        `,
+        }),
       );
       page.on("pageerror", (error) => console.error("Voice browser error", error.message));
     }
     const host = pages[0];
     for (const [index, page] of pages.entries()) {
       await page.goto(index ? host.url() : baseURL!);
-      // The driving tests cover WebGL. Run the production session and mixer here with controlled car poses.
-      await page.evaluate(async () => {
-        const roomPath = "/src/room.ts",
-          audioPath = "/src/audio.ts",
-          voicePath = "/src/voice.ts";
-        const [{ Session }, { GameAudio }, { VoiceChat }] = await Promise.all([
-          import(roomPath),
-          import(audioPath),
-          import(voicePath),
-        ]);
-        const session = new Session();
-        const voice = new VoiceChat(session, new GameAudio());
-        const ear = { x: 0, y: 0, z: 0 };
-        setInterval(
-          () =>
-            voice.update(performance.now(), ear, { x: 0, y: 0, z: 1 }, { x: 0, y: 1, z: 0 }, () => ({
-              position: { x: 0, y: 0, z: window.testVoiceDistance ?? 10 },
-              burning: false,
-            })),
-          35,
-        );
-      });
+      await expect(page.locator("body")).toHaveAttribute("data-voice-ready", "true", { timeout: 20000 });
       if (index === 0) await page.locator("#multiplayer").click();
       await page.getByLabel("Driver name").fill("Driver " + index);
       await page.getByLabel("Server password").fill("playwright-room-fixture");
       await page.getByRole("button", { name: "Enter room" }).click();
-      await expect(page.locator("#status")).toHaveText("Free Roam", { timeout: 20000 });
+      await expect
+        .poll(
+          async () => [
+            await page.locator("#status").textContent(),
+            await page.locator("#join-error").textContent(),
+          ],
+          { timeout: 20000, message: "Driver " + index + " joined the game" },
+        )
+        .toEqual(["Free Roam", ""]);
     }
     console.log("Four game seats connected");
     for (const page of pages) {
