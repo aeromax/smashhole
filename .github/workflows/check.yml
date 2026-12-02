@@ -35,7 +35,7 @@ jobs:
             -e SERVER_PASSWORD=container-smoke-fixture smashhole:test
       - name: Check the game and matchmaking
         run: |
-          curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3000/healthz
+          curl --retry 20 --retry-all-errors --retry-delay 1 --max-time 4 -fsS http://127.0.0.1:3000/healthz
           page=$(curl -fsS http://127.0.0.1:3000/)
           grep -q 'Interactive 3D derby arena' <<< "$page"
           asset=$(grep -oE '/assets/index-[a-zA-Z0-9_-]+\.js' <<< "$page")
