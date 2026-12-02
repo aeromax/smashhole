@@ -1,0 +1,5 @@
+{
+ "network":{"snapshotHz":30,"interpolateMs":100,"extrapolateMs":250,"reconnectSeconds":30,"remoteHitBoost":0.12},
+ "free":{"respawnMs":3000},
+ "derby":{"roundMs":300000,"shrinkStartMs":180000,"finalRadius":0.22,"roundWins":2,"maxRounds":3,"winPoints":3,"wreckPoints":1,"creditMs":5000}
+}

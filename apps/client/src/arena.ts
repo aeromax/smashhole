@@ -1,3 +1,6 @@
+import { Session } from "./room";
+import { Peer, paint, disposeModel } from "./peers";
+import { rules, spawnPose, fireRadius, type Frame } from "@smashhole/shared";
 import { enginePlume } from "./engine-plume";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -12,7 +15,7 @@ import { crashEffects } from "./crash-effects";
 import { damageConfig, damageCar } from "@smashhole/shared";
 import { sedan } from "./sedan";
 
-export async function showArena(canvas: HTMLCanvasElement) {
+export async function showArena(canvas: HTMLCanvasElement, session: Session) {
   await RAPIER.init();
   const drive = new Drive();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -101,7 +104,7 @@ export async function showArena(canvas: HTMLCanvasElement) {
   );
   jump.castShadow = jump.receiveShadow = true;
   scene.add(jump);
-  const model = sedan();
+  let model = sedan();
   scene.add(model.body);
   const camera = new THREE.PerspectiveCamera(physics.camera.fov, 1, 0.1, 600);
   const orbit = new OrbitControls(camera, canvas);
@@ -124,11 +127,13 @@ export async function showArena(canvas: HTMLCanvasElement) {
   const audio = engineAudio(document.querySelector<HTMLButtonElement>("#sound")!);
   const plume = enginePlume(scene);
   const exhaust = new THREE.Vector3();
-  const effects = crashEffects(scene, drive, model, audio.effect);
+  let effects = crashEffects(scene, drive, model, audio.effect);
   const integrity = document.querySelector<HTMLElement>("#integrity")!;
   const engineStatus = document.querySelector<HTMLElement>("#engine-status")!;
   const restart = document.querySelector<HTMLButtonElement>("#restart")!;
-  restart.addEventListener("click", () => location.reload());
+  restart.addEventListener("click", () => {
+    if (!session.room) location.reload();
+  });
   drive.onImpact = (hit, changes) => {
     effects.impact(hit, changes);
     const remaining = damageCar.parts.reduce(
@@ -138,10 +143,11 @@ export async function showArena(canvas: HTMLCanvasElement) {
     const initial = damageCar.parts.reduce((total, part) => total + damageConfig.health[part.kind], 0);
     integrity.textContent = String(Math.round((100 * remaining) / initial));
   };
-  drive.onScrape = effects.scrape;
+  drive.onScrape = (point) => effects.scrape(point);
   drive.onWreck = () => {
     effects.wreck();
-    restart.hidden = false;
+    if (session.room) session.room.send("wreck", session.self?.life);
+    restart.hidden = !!session.room;
   };
   const readInput = controls(audio.unlock);
   const hud = document.querySelector<HTMLElement>("#speed")!;
@@ -169,15 +175,119 @@ export async function showArena(canvas: HTMLCanvasElement) {
     accumulator = 0;
   });
   const newRotation = new THREE.Quaternion();
+  const peers = new Map<string, Peer>();
+  let localLife = -1,
+    localIndex = 0,
+    seq = 0,
+    lastSent = 0;
+  const clock = document.querySelector<HTMLElement>("#race-clock")!;
+  const telemetry = document.querySelector<HTMLElement>("#opponents")!;
+  const fire = new THREE.Mesh(
+    new THREE.CylinderGeometry(1, 1, 2.2, 96, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: 0xff6526,
+      transparent: true,
+      opacity: 0.55,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+  );
+  fire.visible = false;
+  fire.position.y = 1;
+  scene.add(fire);
+  const reset = (slot: number, color: string) => {
+    effects.dispose();
+    disposeModel(model);
+    const pose = spawnPose(slot);
+    drive.revive(pose.p, pose.q);
+    model = sedan();
+    paint(model, color);
+    model.body.position.set(...pose.p);
+    model.body.quaternion.set(...pose.q);
+    scene.add(model.body);
+    effects = crashEffects(scene, drive, model, audio.effect);
+    previous.set(...pose.p);
+    rotation.set(...pose.q);
+    localIndex = 0;
+    seq = 0;
+    integrity.textContent = "100";
+    restart.hidden = true;
+  };
+  session.onState = () => {
+    const state = session.state,
+      me = session.self;
+    if (me && localLife !== me.life) {
+      localLife = me.life;
+      reset(me.slot, me.paint);
+    }
+    if (!me && localLife !== -1) {
+      localLife = -1;
+      reset(0, "#ea6627");
+    }
+    drive.proposeHit = me ? (hit, attacker) => session.hit(hit, attacker) : undefined;
+    if (me && !me.alive) {
+      if (!drive.damage.wrecked && me.life === localLife && state?.phase !== "free") {
+        drive.damage.wrecked = true;
+        effects.wreck();
+      }
+      drive.body.setEnabled(false);
+    }
+    for (const [id, peer] of peers) {
+      const p = state?.drivers.find((d) => d.id === id && d.online);
+      if (!p || p.life !== peer.driver.life) {
+        peer.dispose();
+        peers.delete(id);
+      }
+    }
+    for (const p of state?.drivers ?? []) {
+      if (p.id === me?.id || !p.online) continue;
+      let peer = peers.get(p.id);
+      if (!peer) {
+        peer = new Peer(p, scene, drive);
+        peers.set(p.id, peer);
+      }
+      if (!p.alive) peer.wreck();
+    }
+    telemetry.replaceChildren(
+      ...Array.from(peers, ([id, p]) => {
+        const line = document.createElement("div");
+        line.dataset.driver = id;
+        line.textContent = p.driver.nickname;
+        return line;
+      }),
+    );
+  };
+  session.onFrame = (id, f) => {
+    const peer = peers.get(id);
+    if (peer?.driver.life === f.life) peer.push(f, performance.now());
+  };
+  session.onStrike = (s) => {
+    if (s.id === session.self?.id && s.life === localLife && s.index > localIndex) {
+      localIndex = s.index;
+      const changes = drive.damage.apply(s.hit);
+      drive.onImpact?.(s.hit, changes);
+    } else {
+      const peer = peers.get(s.id);
+      if (peer?.driver.life === s.life) peer.apply(s);
+    }
+  };
+  session.onState();
+  session.room?.send("sync");
   renderer.setAnimationLoop((now: number) => {
     const elapsed = Math.max(0, Math.min((now - last) / 1000, physics.maxCatchupSteps * dt));
     last = now;
     accumulator += elapsed;
-    const input = drive.damage.wrecked || orbit.enabled ? neutral : readInput();
+    const paused =
+      !!session.room &&
+      (!session.connected || !session.self?.alive || session.state?.phase === "results");
+    const input = paused || drive.damage.wrecked || orbit.enabled ? neutral : readInput();
     while (accumulator >= dt) {
       previous.copy(drive.body.translation());
       rotation.copy(drive.body.rotation());
-      drive.step(input);
+      for (const peer of peers.values()) peer.sample(now);
+      if (!session.room || drive.body.isEnabled()) drive.step(input);
+      else drive.world.step();
+
       accumulator -= dt;
     }
     model.body.position.copy(previous).lerp(drive.body.translation(), accumulator / dt);
@@ -194,14 +304,18 @@ export async function showArena(canvas: HTMLCanvasElement) {
       wheel.rotation.y = drive.wheels.wheelSteering(i) ?? 0;
       wheel.rotation.x = drive.wheels.wheelRotation(i) ?? 0;
     });
+    const follow =
+      session.self && !session.self.alive
+        ? (Array.from(peers.values()).find((p) => !p.damage.wrecked)?.model.body ?? model.body)
+        : model.body;
     if (!orbit.enabled) {
-      direction.set(0, 0, 1).applyQuaternion(model.body.quaternion);
+      direction.set(0, 0, 1).applyQuaternion(follow.quaternion);
       direction.y = 0;
       direction.normalize();
-      desired.copy(model.body.position).addScaledVector(direction, -physics.camera.distance);
+      desired.copy(follow.position).addScaledVector(direction, -physics.camera.distance);
       desired.y += physics.camera.height;
       camera.position.lerp(desired, 1 - Math.exp(-physics.camera.response * elapsed));
-      target.copy(model.body.position).addScaledVector(direction, physics.camera.lookAhead);
+      target.copy(follow.position).addScaledVector(direction, physics.camera.lookAhead);
       target.y += 0.5;
       camera.lookAt(target);
       camera.fov =
@@ -228,6 +342,55 @@ export async function showArena(canvas: HTMLCanvasElement) {
       drive.damage.engine <= 0 || drive.damage.wrecked ? 0 : drive.rpm,
       Math.max(input.gas, input.brake),
     );
+    const state = session.state;
+    const remaining = state ? state.ends - Date.now() - session.clockOffset : 0;
+    fire.visible = state?.phase === "derby" && fireRadius(remaining) < 1;
+    if (fire.visible) {
+      const r = fireRadius(remaining);
+      fire.scale.set((config.arena.length * r) / 2, 1, (config.arena.width * r) / 2);
+    }
+    clock.textContent =
+      state?.phase === "derby"
+        ? "Round " +
+          state.round +
+          " · " +
+          Math.floor(Math.max(0, remaining) / 60000) +
+          ":" +
+          String(Math.floor(Math.max(0, remaining) / 1000) % 60).padStart(2, "0")
+        : "";
+    for (const peer of peers.values()) peer.update(elapsed);
+    if (now - lastSent >= 1000 / rules.network.snapshotHz && session.self && session.connected) {
+      lastSent = now;
+      if (!paused) {
+        const f: Frame = {
+          life: localLife,
+          seq: ++seq,
+          time: now,
+          p: new THREE.Vector3().copy(drive.body.translation()).toArray(),
+          q: new THREE.Quaternion().copy(drive.body.rotation()).toArray(),
+          v: new THREE.Vector3().copy(drive.body.linvel()).toArray(),
+          w: new THREE.Vector3().copy(drive.body.angvel()).toArray(),
+          steer: drive.steer,
+          gas: input.gas,
+          brake: input.brake,
+          spin: drive.wheels.wheelRotation(0) ?? 0,
+        };
+        session.frame(f);
+      }
+      for (const line of Array.from(telemetry.children)) {
+        const peer = peers.get((line as HTMLElement).dataset.driver ?? "");
+        if (!peer) continue;
+        const initial = damageCar.parts.reduce((s, p) => s + damageConfig.health[p.kind], 0);
+        const fraction = [...peer.damage.health.values()].reduce((a, b) => a + b, 0) / initial;
+        line.textContent =
+          peer.driver.nickname +
+          " · " +
+          Math.round(peer.speed * 3.6) +
+          " km/h · Body " +
+          Math.round(fraction * 100) +
+          "%";
+      }
+    }
     renderer.render(scene, camera);
     canvas.dataset.rendered = "true";
   });

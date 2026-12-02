@@ -15,3 +15,4 @@ export const configSchema = z.object({
 export const config = configSchema.parse(rawConfig);
 export { car, physics } from "./driving.ts";
 export { damageConfig, damageCar } from "./damage-config.ts";
+export * from "./multiplayer.ts";

@@ -1,0 +1,172 @@
+import { Client, type Room } from "@colyseus/sdk";
+import { config, pack, unpack, type Frame, type Lobby, type Strike, type Hit } from "@smashhole/shared";
+
+export class Session {
+  room?: Room;
+  state?: Lobby;
+  connected = false;
+  clockOffset = 0;
+  onState?: () => void;
+  onFrame?: (id: string, f: Frame) => void;
+  onStrike?: (s: Strike) => void;
+  get self() {
+    return this.state?.drivers.find((p) => p.id === this.room?.sessionId);
+  }
+  constructor() {
+    const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const dialog = el<HTMLDialogElement>("rooms"),
+      form = el<HTMLFormElement>("join-form");
+    const nick = el<HTMLInputElement>("nickname"),
+      pass = el<HTMLInputElement>("password"),
+      code = el<HTMLInputElement>("code"),
+      paint = el<HTMLInputElement>("paint");
+    nick.value = localStorage.getItem("driver-name") ?? "";
+    paint.value = localStorage.getItem("driver-paint") ?? "#ea6627";
+    pass.value = localStorage.getItem("room-password") ?? "";
+    const invite = location.pathname.match(/^\/r\/([a-f0-9]{10})\/?$/i)?.[1];
+    code.value = invite?.toUpperCase() ?? "";
+    const status = el("status"),
+      info = el("room-info"),
+      panel = el("match"),
+      joinError = el("join-error");
+    const ready = el<HTMLButtonElement>("ready"),
+      start = el<HTMLButtonElement>("start"),
+      free = el<HTMLButtonElement>("free");
+    const render = () => {
+      const s = this.state,
+        me = this.self;
+      if (!s || !me) return;
+      const host = me.id === s.host;
+      const title =
+        s.phase === "free"
+          ? "Free Roam"
+          : s.phase === "results"
+            ? s.winner
+              ? s.winner + " wins round " + s.round
+              : "Round drawn"
+            : "Classic Derby · Round " + s.round;
+      status.textContent = this.connected ? title : "Reconnecting…";
+      info.textContent = this.room?.roomId ?? "";
+      el("round-status").textContent = title;
+      el("roster").replaceChildren(
+        ...s.drivers.map((p) => {
+          const li = document.createElement("li");
+          li.textContent =
+            p.nickname +
+            (p.id === s.host ? " · Host" : "") +
+            " · " +
+            (!p.online ? "Reconnecting" : !p.alive ? "Out" : p.ready ? "Ready" : "Driving") +
+            " · " +
+            p.score +
+            " pts";
+          li.style.borderLeftColor = p.paint;
+          return li;
+        }),
+      );
+      ready.hidden = s.phase === "derby";
+      ready.textContent = me.ready ? "Unready" : "Ready";
+      start.hidden = !host || s.phase === "derby";
+      start.disabled = s.drivers.length < 2 || s.drivers.some((p) => !p.online || !p.ready);
+      start.textContent = s.phase === "results" && !s.finished ? "Next round" : "Start Derby";
+      free.hidden = !host || s.phase === "free";
+      el("retire").hidden = !me.alive || s.phase !== "derby";
+    };
+    el("multiplayer").onclick = () => dialog.showModal();
+    el("close-rooms").onclick = () => dialog.close();
+    if (invite) dialog.showModal();
+    ready.onclick = () => this.room?.send("ready", !this.self?.ready);
+    start.onclick = () => {
+      this.room?.send("start");
+      dialog.close();
+    };
+    free.onclick = () => this.room?.send("free");
+    el("retire").onclick = () => {
+      this.room?.send("wreck", this.self?.life);
+      dialog.close();
+    };
+    el("leave").onclick = () => {
+      void this.room?.leave();
+    };
+    el("copy").onclick = async () => {
+      const url = new URL("/r/" + this.room?.roomId, location.origin).href;
+      try {
+        await navigator.clipboard.writeText(url);
+        el("copy").textContent = "Copied";
+      } catch {
+        info.textContent = url;
+      }
+    };
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      if (this.room) return;
+      if (!window.isSecureContext) {
+        joinError.textContent = "Open the invite over HTTPS, or use localhost.";
+        return;
+      }
+      const submit = form.querySelector("button")!;
+      submit.disabled = true;
+      joinError.textContent = "";
+      try {
+        const client = new Client(location.origin.replace(/^http/, "ws") + "/ws");
+        const options = { nickname: nick.value.trim(), password: pass.value, paint: paint.value };
+        const id = code.value.trim().toUpperCase();
+        const room = id
+          ? await client.joinById(id, options)
+          : await client.create(config.room.id, options);
+        this.room = room;
+        this.connected = true;
+        localStorage.setItem("room-password", pass.value);
+        localStorage.setItem("driver-name", options.nickname);
+        localStorage.setItem("driver-paint", paint.value);
+        history.replaceState(null, "", "/r/" + room.roomId);
+        form.hidden = true;
+        panel.hidden = false;
+        dialog.close();
+        room.onMessage("lobby", (s: Lobby) => {
+          const prior = this.state?.phase;
+          this.state = s;
+          this.clockOffset = s.serverTime - Date.now();
+          render();
+          this.onState?.();
+          if (s.phase === "results" && prior !== "results" && !dialog.open) dialog.showModal();
+        });
+        room.onMessage("snapshot", (m) => {
+          const f = unpack(m.bytes);
+          if (f) this.onFrame?.(m.id, f);
+        });
+        room.onMessage("impact", (m: Strike) => this.onStrike?.(m));
+        room.onDrop(() => {
+          this.connected = false;
+          render();
+        });
+        room.onReconnect(() => {
+          this.connected = true;
+          room.send("sync");
+        });
+        room.onLeave(() => {
+          this.room = undefined;
+          this.state = undefined;
+          this.connected = false;
+          this.onState?.();
+          panel.hidden = true;
+          form.hidden = false;
+          code.value = "";
+          history.replaceState(null, "", "/");
+          status.textContent = "Solo practice";
+          dialog.close();
+        });
+        room.send("sync");
+      } catch (err) {
+        joinError.textContent = err instanceof Error ? err.message : "Could not join room.";
+      } finally {
+        submit.disabled = false;
+      }
+    };
+  }
+  frame(f: Frame) {
+    if (this.connected) this.room?.send("snapshot", pack(f));
+  }
+  hit(hit: Hit, attacker: string) {
+    if (this.connected) this.room?.send("impact", { life: this.self?.life, hit, attacker });
+  }
+}

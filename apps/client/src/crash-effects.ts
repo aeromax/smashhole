@@ -16,7 +16,7 @@ type Particle = {
 };
 export function crashEffects(
   scene: T.Scene,
-  drive: Drive,
+  drive: Pick<Drive, "damage" | "world" | "body">,
   model: ReturnType<typeof sedan>,
   sound: (strength: number, kind: "impact" | "boom" | "beep" | "scrape") => void,
 ) {
@@ -264,6 +264,22 @@ export function crashEffects(
     impact,
     wreck,
     update,
+    dispose() {
+      for (const d of debris) {
+        d.mesh.removeFromParent();
+        drive.world.removeRigidBody(d.body);
+      }
+      debris.length = 0;
+      batch.removeFromParent();
+      batch.dispose();
+      batch.geometry.dispose();
+      batch.material.dispose();
+      ring.removeFromParent();
+      ring.geometry.dispose();
+      ring.material.dispose();
+      light.removeFromParent();
+      light.dispose();
+    },
     scrape(point: Vec) {
       pose();
       spray(worldPoint(point), 4, 0xffa82a, 0.03, 4, -5, 0.3);

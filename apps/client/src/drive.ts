@@ -1,6 +1,6 @@
 import { Damage, type Impact, type Vec } from "@smashhole/damage";
 import { Contacts } from "./contacts";
-import { damageConfig } from "@smashhole/shared";
+import { damageConfig, rules } from "@smashhole/shared";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { car, physics as p, config } from "@smashhole/shared";
 import { Quaternion, Vector3 } from "three";
@@ -69,7 +69,8 @@ function torque(rpm: number) {
 }
 
 export class Drive {
-  readonly damage = new Damage();
+  proposeHit?: (hit: Impact, attacker: string) => void;
+  damage = new Damage();
   readonly contacts = new Contacts();
   onImpact?: (hit: Impact, changes: ReturnType<Damage["apply"]>) => void;
   onScrape?: (point: Vec) => void;
@@ -161,6 +162,20 @@ export class Drive {
     });
   }
 
+  revive(p: [number, number, number], q: [number, number, number, number]) {
+    this.damage = new Damage();
+    this.held = 0;
+    this.cooldown = 0;
+    this.gear = 0;
+    this.steer = 0;
+    this.speed = 0;
+    this.body.setEnabled(true);
+    this.body.setTranslation(new Vector3(...p), true);
+    this.body.setRotation(new Quaternion(...q), true);
+    this.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    for (let i = 0; i < anchors.length; i++) this.wheels.setWheelMaxSuspensionForce(i, 100000);
+  }
   step(input: Input) {
     const dt = this.world.timestep;
     const q = this.rotation.copy(this.body.rotation());
@@ -246,8 +261,16 @@ export class Drive {
     this.world.step(this.contacts.queue);
     const contact = this.contacts.read(this.world, this.body, abs);
     if (contact.hit) {
-      const changes = this.damage.apply(contact.hit);
-      this.onImpact?.(contact.hit, changes);
+      if (this.contacts.attacker) {
+        const boost = contact.hit.impulse * rules.network.remoteHitBoost;
+        const direction = new Vector3(...contact.hit.localDir).applyQuaternion(this.body.rotation());
+        this.body.applyImpulse(direction.multiplyScalar(boost), true);
+      }
+      if (this.proposeHit) this.proposeHit(contact.hit, this.contacts.attacker);
+      else {
+        const changes = this.damage.apply(contact.hit);
+        this.onImpact?.(contact.hit, changes);
+      }
     }
     if (contact.scrape) this.onScrape?.(contact.scrape);
     if (this.damage.tick(dt)) this.onWreck?.();

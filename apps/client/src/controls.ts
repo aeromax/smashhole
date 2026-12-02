@@ -17,6 +17,7 @@ export function controls(unlockAudio: () => void) {
   ]);
   window.addEventListener("keydown", (e) => {
     if (
+      document.querySelector("dialog[open]") ||
       !bindings.has(e.code) ||
       e.ctrlKey ||
       e.metaKey ||
@@ -32,6 +33,10 @@ export function controls(unlockAudio: () => void) {
   window.addEventListener("blur", () => keys.clear());
   window.addEventListener("pointerdown", unlockAudio);
   return (): Input => {
+    if (document.querySelector("dialog[open]")) {
+      keys.clear();
+      return { gas: 0, brake: 0, steer: 0, handbrake: false, reset: false };
+    }
     const pad = document.hasFocus()
       ? Array.from(navigator.getGamepads()).find((g) => g?.mapping === "standard")
       : undefined;

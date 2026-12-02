@@ -1,6 +1,6 @@
 {
   "name": "@smashhole/server", "private": true, "type": "module",
   "scripts": { "dev": "tsx watch src/index.ts" },
-  "dependencies": { "@smashhole/shared": "workspace:*", "colyseus": "^0.17.0" },
+  "dependencies": { "@smashhole/damage":"workspace:*", "@smashhole/shared": "workspace:*", "colyseus": "^0.17.0" },
   "devDependencies": { "tsx": "^4.20.0" }
 }

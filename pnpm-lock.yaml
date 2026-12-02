@@ -57,6 +57,9 @@ importers:
 
   apps/server:
     dependencies:
+      '@smashhole/damage':
+        specifier: workspace:*
+        version: link:../../packages/damage
       '@smashhole/shared':
         specifier: workspace:*
         version: link:../../packages/shared

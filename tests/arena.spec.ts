@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
-test("a browser renders the arena and joins a live room", async ({ page }) => {
+test("a browser renders the solo practice arena", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("canvas")).toHaveAttribute("data-rendered", "true");
-  await expect(page.getByRole("status")).toHaveText("Room connected");
+  await expect(page.getByRole("status")).toHaveText("Solo practice");
 });
 
 test("keyboard drives the rendered sedan and the camera can return to chase", async ({ page }) => {

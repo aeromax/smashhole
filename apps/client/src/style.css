@@ -19,3 +19,16 @@ button { background:#20221f; border:1px solid #b0ac98; color:inherit; padding:6p
 button:focus-visible { outline:2px solid #e4fa56 }
 h1 { font-size:clamp(32px,4vw,68px) }
 @media (max-width: 860px) { footer { max-width:55vw; font-size:10px } section { bottom:90px } }
+dialog { width:min(400px,94vw); color:#fff5db; background:#20221f; border:1px solid #717669; padding:22px; font:15px/1.45 Arial,sans-serif }
+dialog::backdrop { background:#12140ec9 }
+.room-heading,.room-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
+.room-heading h2 { margin:0; font-size:30px; letter-spacing:-.045em }
+dialog label { display:grid; gap:3px; margin:12px 0; color:#e4e6d9 }
+dialog input { padding:8px; font:inherit; background:#10130e; color:white; border:1px solid #697060 }
+dialog input[type=color] { padding:2px }
+dialog button[type=submit],#start { background:#e4fa56; color:#171914 }
+dialog button:disabled { opacity:.45;cursor:default }
+#roster { padding:0; list-style:none } #roster li { border-left:4px solid; padding:3px 8px; margin:4px 0 }
+#race-clock { position:fixed; top:68px;right:4vw; font:600 15px monospace }
+
+#opponents {position:fixed;right:4vw;top:96px;font:600 12px/1.6 monospace;color:#fff5db;text-shadow:0 1px 4px black}

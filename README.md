@@ -26,3 +26,9 @@ On a standard controller, use RT/LT, the left stick, A for the handbrake and hol
 Build speed and hit the concrete nose-first. A frontal hit creases the hood. Repeated hits shed panels and wheels, shatter glass and reduce engine power. Watch the engine percentage for smoke and fire. At zero engine health, the fuse runs for three seconds before the wreck explodes. Use **New car** for another practice run. Righting the sedan with R keeps its damage.
 
 Tune part bounds and crush limits in `content/cars/pit-sedan/car.json`. Impact sensitivity, part health, engine thresholds and fuse timing live in `content/config/damage.json`.
+
+## Multiplayer
+
+Run `pnpm dev:web` and open **Multiplayer**. Enter a nickname, paint color, and the password printed by the room server. Set `SERVER_PASSWORD` in its environment for a persistent password. Leave the code blank to create a room, or use **Copy invite** to invite another driver. Localhost invites work in a second browser on the same computer. For friends elsewhere, serve the client over HTTPS and proxy its same-origin `/ws` HTTP and WebSocket traffic to the room server.
+
+Free Roam respawns wrecked cars after three seconds. When everyone is ready, the host can start Classic Derby. The last running car wins the round. If time expires, remaining health decides it. Eliminated drivers can watch the survivors. Open Multiplayer to see scores, retire a car, start the next round, or return to Free Roam.

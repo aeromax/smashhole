@@ -5,6 +5,7 @@ import { Quaternion, Vector3 } from "three";
 
 export class Contacts {
   readonly queue = new R.EventQueue(true);
+  attacker = "";
   private cooldown = 0;
   private scrapeCooldown = 0;
   private serial = 0;
@@ -12,6 +13,8 @@ export class Contacts {
     const dt = world.timestep;
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.scrapeCooldown = Math.max(0, this.scrapeCooldown - dt);
+    this.attacker = "";
+    let strongest = 0;
     let sum = 0,
       weight = 0;
     const point = new Vector3(),
@@ -21,6 +24,12 @@ export class Contacts {
         b = world.getCollider(event.collider2());
       if (!a || !b || (a.parent()?.handle !== body.handle && b.parent()?.handle !== body.handle)) return;
       const impulse = event.totalForceMagnitude() * dt;
+      const other = a.parent()?.handle === body.handle ? b.parent() : a.parent();
+      const owner = other?.userData as { driver?: string } | undefined;
+      if (owner?.driver && impulse > strongest) {
+        strongest = impulse;
+        this.attacker = owner.driver;
+      }
       if (impulse < cfg.scrapeImpulse) return;
       world.contactPair(a, b, (m) => {
         const n = m.numSolverContacts();
